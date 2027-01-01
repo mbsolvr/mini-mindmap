@@ -20,7 +20,7 @@ import TopicContextMenus from "./components/TopicContextMenus.tsx";
 import TopicMetadataInspector, {
   type MetadataTab,
 } from "./components/TopicMetadataInspector.tsx";
-import { collectMapLabels } from "./topicMetadata.ts";
+import { useTopicMetadata } from "./hooks/useTopicMetadata.ts";
 import RelationGuide from "./components/RelationGuide.tsx";
 import RelationEditor from "./components/RelationEditor.tsx";
 import CloseTabDialog from "./components/CloseTabDialog.tsx";
@@ -114,10 +114,6 @@ export default function App() {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
   const panelRef = useRef<HTMLElement>(null);
-  const commitLinkRef = useRef<(() => boolean) | null>(null);
-  function commitLink() {
-    return commitLinkRef.current?.() ?? true;
-  }
   const layoutBefore = useRef<Map<
     string | undefined,
     { left: number; top: number }
@@ -183,11 +179,9 @@ export default function App() {
   );
   const { confirmation, confirm, chooseConfirmation } = useConfirmation();
   const [pane, setPane] = useState("");
-  const [linkDraft, setLinkDraft] = useState(false);
-  const [metadataEditor, setMetadataEditor] = useState<{
-    key: string;
-    tab: MetadataTab;
-  } | null>(null);
+  const doc = workspace.tabs[workspace.active];
+  const { inspector, setMetadataEditor, linkDraft, commitLink, guardLinkDraft } =
+    useTopicMetadata(doc, pane === "metadata", panelRef, changeTree);
   const {
     relationSource,
     setRelationSource,
@@ -264,7 +258,6 @@ export default function App() {
     ),
     [workspace.tabs, workspace.active, savedVersion, linkDraft],
   );
-  const doc = workspace.tabs[workspace.active];
   const summaryTopics = useMemo(
     () =>
       multiKeys.size >= 2
@@ -798,19 +791,6 @@ export default function App() {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [pane]);
-  function guardLinkDraft(event: React.SyntheticEvent) {
-    if (
-      linkDraft &&
-      event.target instanceof Element &&
-      !panelRef.current?.contains(event.target) &&
-      !event.target.closest("dialog") &&
-      !commitLink()
-    ) {
-      // Cancelling pointerdown alone still lets the subsequent click switch tabs.
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }
   const dirty = dirtyRef.current || linkDraft;
   const saved = !!path && !dirty && !pausedRef.current;
   const visibleStatus =
@@ -831,20 +811,6 @@ export default function App() {
     selected !== doc.tree.key &&
     !doc.floatingTopics?.some((topic) => topic.tree.key === selected) &&
     !doc.tree.summaries?.some((summary) => summary.key === selected);
-  const inspectorNode =
-    pane === "metadata" && metadataEditor
-      ? findNode(
-          treeForKey(doc, metadataEditor.key) || doc.tree,
-          metadataEditor.key,
-        )
-      : null;
-  const mapLabels = useMemo(
-    () =>
-      pane === "metadata" && metadataEditor?.tab === "labels"
-        ? collectMapLabels(doc)
-        : [],
-    [doc, pane, metadataEditor?.tab],
-  );
   return (
     <LanguageProvider value={language}>
       <main
@@ -958,51 +924,11 @@ export default function App() {
             onClose={closePane}
           />
         )}
-        {pane === "metadata" && metadataEditor && inspectorNode && (
+        {inspector && (
           <TopicMetadataInspector
-            key={inspectorNode.key}
+            key={inspector.node.key}
+            {...inspector}
             panelRef={panelRef}
-            commitLinkRef={commitLinkRef}
-            onLinkDraft={setLinkDraft}
-            node={inspectorNode}
-            tab={metadataEditor.tab}
-            existingLabels={mapLabels}
-            onTabChange={(tab) =>
-              setMetadataEditor((current) =>
-                current ? { ...current, tab } : null,
-              )
-            }
-            onSaveNote={(notes, record) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.notes === notes) return node;
-                if (notes === undefined) {
-                  const { notes: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, notes };
-              }, record)
-            }
-            onChangeLabels={(labels) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.labels === labels) return node;
-                if (!labels?.length) {
-                  const { labels: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, labels };
-              })
-            }
-            onSaveLink={(link) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.link?.url === link?.url && node.link?.label === link?.label)
-                  return node;
-                if (!link) {
-                  const { link: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, link };
-              })
-            }
             onOpenLink={(url) => handlers.link(url)}
             onComposition={(value) => {
               composingRef.current = value;
