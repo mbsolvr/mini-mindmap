@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 from ui import canvas, editing, files, summaries, tabs, workspace
-from ui.browser import BRIDGE, ROOT, Browser, free_port, request, wait_for
+from ui.browser import BRIDGE, ROOT, Browser, free_port, reference_file, request, wait_for
 
 
 def workspace_session(ui):
@@ -68,6 +68,15 @@ def run(scenario):
             ui = Browser(api, tmp)
             wait_for(lambda: ui.values(), "map canvas")
             assert ui.script("return document.querySelector('main').dataset.theme") == 'default'
+            # Check the lazy ZIP dependency separately from the first interactive save.
+            ui.script("""
+                const data = arguments[0];
+                import('/src/archive.ts').then(({readArchive}) => readArchive(data))
+                  .then(text => { __miniTest.archive = JSON.parse(text); })
+                  .catch(error => { __miniTest.archive = { failure: String(error) }; });
+            """, reference_file()["Ok"]["contents"])
+            archive = wait_for(lambda: ui.script("return __miniTest.archive"), "reference archive", 45)
+            assert archive.get("version") == 4 and len(archive["tabs"]) == 2, archive.get("failure")
             for name, check in SCENARIOS.items():
                 if scenario and name != scenario:
                     continue
