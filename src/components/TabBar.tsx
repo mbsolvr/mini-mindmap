@@ -38,13 +38,20 @@ export default function TabBar({
   const tabsRef = useRef<HTMLDivElement>(null),
     stripRef = useRef<HTMLDivElement>(null),
     scrollbarRef = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState({ width: 0, visible: false });
+  const [overflow, setOverflow] = useState({
+    width: 0,
+    viewport: 0,
+    visible: false,
+  });
   const [editing, setEditing] = useState<number | null>(null),
     [title, setTitle] = useState("");
   const [editingWidth, setEditingWidth] = useState<number>();
-  const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(
-    null,
-  );
+  const [menu, setMenu] = useState<{
+    id: number;
+    x: number;
+    y: number;
+    above?: boolean;
+  } | null>(null);
   const target = menu
     ? tabs.findIndex((tab) => tabViewKey(tab).id === menu.id)
     : -1;
@@ -79,11 +86,14 @@ export default function TabBar({
       strip: HTMLDivElement = currentStrip;
     function update() {
       const width = strip.scrollWidth,
-        visible = width > container.clientWidth + 1;
+        viewport = container.clientWidth,
+        visible = width > viewport + 1;
       setOverflow((previous) =>
-        previous.width === width && previous.visible === visible
+        previous.width === width &&
+        previous.viewport === viewport &&
+        previous.visible === visible
           ? previous
-          : { width, visible },
+          : { width, viewport, visible },
       );
     }
     update();
@@ -110,7 +120,7 @@ export default function TabBar({
       container.scrollLeft += bounds.left - viewport.left;
     else if (bounds.right > viewport.right)
       container.scrollLeft += bounds.right - viewport.right;
-  }, [active, tabs.length, overflow.width, overflow.visible]);
+  }, [active, tabs.length, overflow.viewport]);
   return (
     <>
       <div className="tabs-viewport">
@@ -182,7 +192,6 @@ export default function TabBar({
                 className={
                   "tab" +
                   (index === active ? " active" : "") +
-                  (dirtyTabs[index] ? " has-unsaved" : "") +
                   (insertion === index ? " tab-drop-before" : "") +
                   (index === tabs.length - 1 && insertion === tabs.length
                     ? " tab-drop-after"
@@ -197,10 +206,12 @@ export default function TabBar({
                   if (editing === tabViewKey(tab).id) return;
                   event.preventDefault();
                   const rect = event.currentTarget.getBoundingClientRect();
+                  const above = rect.top > window.innerHeight / 2;
                   setMenu({
                     id: tabViewKey(tab).id,
                     x: event.clientX || rect.left,
-                    y: rect.bottom + 4,
+                    y: above ? rect.top - 6 : rect.bottom + 4,
+                    above,
                   });
                 }}
                 onAuxClick={(event) => {
@@ -338,7 +349,14 @@ export default function TabBar({
       {menu && target >= 0 && (
         <div
           className="context tab-menu"
-          ref={(element) => fitContextMenu(element)}
+          ref={(element) => {
+            if (!element) return;
+            if (menu.above) {
+              const height = element.getBoundingClientRect().height;
+              element.style.top = `${menu.y - height}px`;
+            }
+            fitContextMenu(element);
+          }}
           style={{ left: menu.x, top: menu.y }}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget))

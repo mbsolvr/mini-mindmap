@@ -23,7 +23,7 @@ test("PDF outline includes summaries and their topic names", async () => {
   assert.match(html, /Group: Alpha, Floating/);
 });
 
-test("top tabs render the active document, close control and new-tab control", async () => {
+test("bottom tabs render the active document, close control and new-tab control", async () => {
   const TabBar = await loadComponent("TabBar");
   const tabs = [{ tree: { text: "第一张" } }, { tree: { text: "第二张" } }];
   const html = renderToStaticMarkup(React.createElement(TabBar, { tabs, active: 1, onSelect() {}, onClose() {}, onAdd() {} }));
@@ -33,6 +33,21 @@ test("top tabs render the active document, close control and new-tab control", a
   assert.match(html, /New tab/);
   assert.match(html, /<\/div><\/div><\/div><button class="new-tab"/);
   assert.doesNotMatch(html, /tab-icon/);
+});
+
+test("bottom status bar composes tabs, status indicator and zoom controls", async () => {
+  const StatusBar = await loadComponent("StatusBar");
+  const html = renderToStaticMarkup(
+    React.createElement(
+      StatusBar,
+      { status: "Saved to file", urgentStatus: true, path: "/work/plan.minimap", dirty: false, paused: false, zoom: 1.2, onFit() {}, onZoom() {} },
+      React.createElement("div", { className: "tab active" }, "Sheet 1"),
+    ),
+  );
+  assert.match(html, /class="bottom-tabs"[\s\S]*Sheet 1/);
+  assert.match(html, /class="save-status saved urgent"/);
+  assert.match(html, /class="status-dot"/);
+  assert.match(html, /120%/);
 });
 
 test("double-clicking only empty tab-strip space adds a tab", async () => {

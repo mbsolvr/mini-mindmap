@@ -36,9 +36,11 @@ button:hover:not(:disabled) {
   background: #343434;
 }
 main {
+  position: relative;
   height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 button:focus-visible,
 summary:focus-visible {
@@ -120,6 +122,6 @@ nav {
   overflow: auto;
   display: flex;
   align-items: safe center;
-  padding: 70px;
+  padding: 72px 56px;
   cursor: default;
 }

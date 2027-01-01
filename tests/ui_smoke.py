@@ -225,13 +225,9 @@ def run():
             assert script("return [...document.querySelectorAll('.export-panel h3')].map(h=>h.textContent)") == ['Current tab','All tabs']
             press_key('\ue015')
             assert script("return document.activeElement.getAttribute('aria-label')") == 'SVG'
-            click('.save-trigger')
-            assert script("return !document.querySelector('.export-panel,.bottom-bar [role=switch]') && document.activeElement.matches('.save-panel [role=switch][aria-checked=true]')")
-            assert script("return !!document.querySelector('.save-panel .settings-hint') && !__miniTest.saved")
-            press_key('\ue015')
-            assert script("return document.activeElement.getAttribute('aria-label')") == 'Save As…'
             press_key('\ue00c')
             assert not script("return !!document.querySelector('.workspace-panel')")
+            assert not script("return !!document.querySelector('.save-trigger,.bottom-bar [role=switch]')")
             script("window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',altKey:true,bubbles:true,cancelable:true}))")
             wait_for(lambda: script("return document.activeElement.matches('.file-actions button')"), 'file keyboard shortcut')
             press_key('\ue00c')
@@ -770,13 +766,14 @@ def run():
             click('[aria-label="Auto-save workspace"]')
             assert script("return localStorage.getItem('mini-mindmap-auto-save')") == 'false'
             click('.settings-actions button:last-child')
-            click('.save-trigger')
-            assert script("return document.querySelector('.save-panel [role=switch]').ariaChecked") == 'false'
-            click('.save-panel [role=switch]')
-            assert script("return localStorage.getItem('mini-mindmap-auto-save')") == 'true'
             click('.settings-trigger')
+            assert script("return document.querySelector('.settings-row [role=switch]').ariaChecked") == 'false'
+            click('[aria-label="Auto-save workspace"]')
+            assert script("return localStorage.getItem('mini-mindmap-auto-save')") == 'true'
             assert script("return document.querySelector('.settings-row [role=switch]').ariaChecked") == 'true'
+            dialog_size = script("const r=document.querySelector('.settings-dialog').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]")
             click('.settings-nav [data-section="About"]')
+            assert script("const r=document.querySelector('.settings-dialog').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]") == dialog_size
             app_info = json.loads((ROOT / 'src-tauri/tauri.conf.json').read_text())
             assert script("return document.querySelector('.settings-about h4').textContent") == app_info['productName']
             assert script("return document.querySelector('.settings-about p').textContent") == 'Version ' + app_info['version']
@@ -836,7 +833,7 @@ def run():
             keys('input[data-setting="tabHeight"]', '\ue014\ue014')
             keys('input[data-setting="statusHeight"]', '\ue014\ue014')
             wait_for(lambda: script("return JSON.parse(localStorage.getItem('mini-mindmap-display') || '{}').systemFontSize") == 16, 'saved display settings')
-            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '25px', 40, 32]
+            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '25px', 40, 40]
             click('.settings-actions button:last-child')
 
             tab_width = script("return document.querySelector('.tab.active').getBoundingClientRect().width")
@@ -910,10 +907,13 @@ def run():
             wait_for(lambda: saved_root() == "Updated 中文", "automatic save")
             wait_for(lambda: script("return !document.querySelector('.tab-dirty')"), 'autosaved tab indicator cleared')
             assert script("return document.querySelector('.quick-save').textContent") == 'Saved'
-            click('.save-trigger')
-            assert not script("return !!document.querySelector('.save-panel .settings-hint')")
-            click('.save-panel [aria-label="Save As…"]')
-            wait_for(lambda: script("return __miniTest.saveCommand === 'save_as' && !document.querySelector('.save-panel,.quick-save:disabled')"), 'save a copy from save options')
+            assert script("""const rect=s=>document.querySelector(s).getBoundingClientRect(),
+              file=rect('.file-trigger'), tools=rect('.map-tools'), actions=rect('.workspace-actions');
+              return file.right<=tools.left && tools.right<=actions.left && actions.right<=innerWidth &&
+                !!document.elementFromPoint(file.left+file.width/2,file.top+file.height/2)?.closest('.file-trigger')"""), 'toolbar keeps file button clickable at 16px'
+            click('.file-trigger')
+            click('.file-actions [aria-label="Save As…"]')
+            wait_for(lambda: script("return __miniTest.saveCommand === 'save_as' && !document.querySelector('.file-panel,.quick-save:disabled')"), 'save a copy from file menu')
             keys(editor, "\ue009z\ue000")
             wait_for(lambda: values()[0] != "Updated 中文", "undo after save")
             wait_for(lambda: saved_root() == values()[0], "automatic save after undo")
@@ -1104,10 +1104,10 @@ def run():
                 info = subprocess.check_output(['pdfinfo', str(pdf_path)], text=True)
                 assert int(next(line.split(':', 1)[1].strip() for line in info.splitlines() if line.startswith('Pages:'))) > 1
             # Keep the exit test dirty even if a slow CI runner takes longer than auto-save's debounce.
-            click('.save-trigger')
-            if script("return document.querySelector('.save-panel [role=switch]').ariaChecked") == 'true':
-                click('.save-panel [role=switch]')
-            press_key('\ue00c')
+            click('.settings-trigger')
+            if script("return document.querySelector('.settings-row [role=switch]').ariaChecked") == 'true':
+                click('.settings-row [role=switch]')
+            click('.settings-actions button:last-child')
             keys(editor, "\ue009a\ue000Unsaved exit")
             assert script("return document.querySelector('.quick-save').textContent") == 'Save'
             assert script("let prevented = false; window.__miniTest.close({preventDefault: () => prevented = true}); return prevented")
@@ -1135,7 +1135,7 @@ def run():
             assert script("return !!document.querySelector('.tab.active .tab-dirty')")
             wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '25px', 'restored display settings')
             assert script("return getComputedStyle(document.querySelector('main')).fontSize") == '16px'
-            assert script("return [document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == [40, 32]
+            assert script("return [document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == [40, 40]
             script("localStorage.setItem('mini-mindmap-display', JSON.stringify({systemFontSize: 17, contentFontSize: 17, tabHeight: 25, statusHeight: 23}))")
             request(api + '/refresh', {})
             wait_for(lambda: script("return document.querySelector('#confirm-title')?.textContent") == 'Recover unsaved work?', 'recovery prompt after restart')
@@ -1219,7 +1219,7 @@ def run():
                     wait_for(lambda: script("return document.querySelector('main').dataset.theme") == theme, f'{language} {theme} theme')
                     assert script("return [...document.querySelectorAll('.settings-dialog button,.settings-dialog summary')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} settings overflow'
                 click('.settings-actions button:last-child')
-                for trigger in ['.file-trigger', '.save-trigger', '.export-trigger', '.layout-trigger']:
+                for trigger in ['.file-trigger', '.export-trigger', '.layout-trigger']:
                     click(trigger)
                     assert script("return document.querySelectorAll('.workspace-panel').length===1 && [...document.querySelectorAll('.menu-actions button')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} menu overflow'
                     if trigger == '.file-trigger':
@@ -1706,6 +1706,39 @@ def run():
             assert shortcut('o')
             wait_for(lambda: values() == ['Keep this'], 'open single file as workspace')
             assert script("return document.querySelectorAll('.tab').length") == 1
+
+            # One overflowing tab strip and a tall map exercise both toolbar layouts.
+            tabs = [{'tree': topic('map-' + str(i))} for i in range(13)]
+            tabs[0]['tree'] = topic('A', children=[topic('task-' + str(i)) for i in range(18)])
+            fixture = dict(format='mini-mindmap', version=2, type='workspace', active=0, tabs=tabs)
+            script("""localStorage.setItem('mini-mindmap-auto-save','true');
+              localStorage.removeItem('mini-mindmap-display');
+              sessionStorage.setItem('recovery',arguments[0])""", json.dumps(fixture))
+            request(api + '/refresh', {})
+            click('.close-tab-actions .confirm-action')
+            wait_for(lambda: len(values()) == 19, 'tall map')
+            click('.quick-save')
+            wait_for(lambda: script("return !document.querySelector('.tab-dirty')"), 'saved tab strip')
+            keys('.root-node textarea', '\ue009a\ue000B\ue007')
+            wait_for(lambda: script("return !!document.querySelector('.tab-dirty')"), 'pending auto-save')
+            script("const tabs=document.querySelector('.tabs'); tabs.scrollLeft=tabs.scrollWidth")
+            def tab_positions():
+                return script("""return [document.querySelector('.tabs').scrollLeft,
+                  document.querySelector('.new-tab').getBoundingClientRect().left]""")
+            before = tab_positions()
+            assert before[0] > 0
+            wait_for(lambda: script("return !document.querySelector('.tab-dirty')"), 'auto-save with tabs scrolled')
+            assert tab_positions() == before, 'auto-save must not move tabs or the new-tab button'
+
+            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setDeviceMetricsOverride",
+                "params": {"width": 640, "height": 480, "deviceScaleFactor": 1, "mobile": False}})
+            click('[aria-label="Fit Canvas"]')
+            wait_for(lambda: script("""const top=document.querySelector('.top-chrome').getBoundingClientRect().bottom,
+              bottom=document.querySelector('.bottom-bar').getBoundingClientRect().top;
+              return [...document.querySelectorAll('.node')].every(node=>{
+                const r=node.getBoundingClientRect();
+                return r.top>=top && r.bottom<=bottom;
+              })"""), 'fitted topics clear both toolbar rows and the tab strip')
             assert script("return window.__miniTest.errors") == [], 'uncaught browser error or promise rejection'
             print("PASS: editing, Unicode text, dragging, undo/redo, zoom, tabs, themes, language, saving, file launches and XMind JSON/XML exchange")
         except Exception:

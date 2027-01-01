@@ -3,6 +3,24 @@ import type { RefObject, SetStateAction } from "react";
 import type { MapContent } from "../types.ts";
 import { selectionBox, intersects } from "../selection.ts";
 
+// The toolbar floats over the canvas and can wrap to a second row.
+export function visibleCanvas(canvas: HTMLElement) {
+  const bounds = canvas.getBoundingClientRect();
+  const toolbar = canvas.parentElement?.querySelector(".top-chrome");
+  const top = Math.max(
+    bounds.top,
+    toolbar?.getBoundingClientRect().bottom ?? bounds.top,
+  );
+  return {
+    left: bounds.left,
+    right: bounds.right,
+    width: bounds.width,
+    top,
+    bottom: bounds.bottom,
+    height: bounds.bottom - top,
+  };
+}
+
 type Bounds = { left: number; top: number; right: number; bottom: number };
 type PanGesture = {
   pointer: number;
@@ -142,12 +160,13 @@ export function useCanvas({
     if (!canvas || !map) return;
     const bounds = contentBounds(map);
     if (!bounds.width || !bounds.height) return;
+    const space = visibleCanvas(canvas);
     const next = Math.max(
       0.2,
       Math.min(
         1.5,
-        (canvas.clientWidth - 80) / (bounds.width / zoom),
-        (canvas.clientHeight - 140) / (bounds.height / zoom),
+        (space.width - 80) / (bounds.width / zoom),
+        (space.height - 40) / (bounds.height / zoom),
       ),
     );
     setZoom(next);
@@ -156,7 +175,7 @@ export function useCanvas({
     const currentGeneration = generation.current;
     requestAnimationFrame(() => {
       if (generation.current !== currentGeneration) return;
-      const viewport = canvas.getBoundingClientRect(),
+      const viewport = visibleCanvas(canvas),
         content = contentBounds(map);
       setPan({
         x:

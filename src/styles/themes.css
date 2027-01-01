@@ -8,6 +8,7 @@ main[data-theme="default"] {
   --ui-accent: #2f62b8;
   --ui-border: #dce3ee;
   --map-grid: #e0e7f1;
+  --island-shadow: 0 1px 3px #1726530f, 0 6px 18px #17265314;
 }
 main[data-theme="midnight"] {
   color-scheme: dark;
@@ -19,8 +20,9 @@ main[data-theme="midnight"] {
   --ui-accent: #f3e75b;
   --ui-border: #403652;
   --map-grid: #252b3f;
+  --island-shadow: 0 2px 6px #00000055, 0 8px 24px #00000044;
 }
-.workspace-actions > button:hover:not(:disabled),
+.workspace-actions button:hover:not(:disabled),
 .workspace-actions [aria-expanded="true"],
 .map-tools [aria-pressed="true"],
 .map-tools > button:hover:not(:disabled) {
@@ -190,14 +192,17 @@ main button:hover:not(:disabled) {
 main .error button:hover:not(:disabled) {
   background-color: #ffffff24;
 }
-.top-bar .tab:hover {
+.bottom-bar .tab:hover {
   background: var(--ui-hover);
 }
-.top-bar .tab.active {
+.bottom-bar .tab.active {
   background: var(--ui-surface);
 }
-.top-bar .tab .tab-close:hover {
+.bottom-bar .tab .tab-close:hover {
   background: var(--ui-hover);
+}
+main[data-theme="midnight"] .save-status.saved .status-dot {
+  background: #55ccd6;
 }
 .autosave-switch {
   background: var(--ui-border);

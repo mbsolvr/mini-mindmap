@@ -55,6 +55,8 @@ interface Props {
   theme: string;
   display: DisplaySettings;
   autoSave: boolean;
+  hasPath?: boolean;
+  autoSavePaused?: boolean;
   onAutoSave: () => void;
   onLanguage: (language: LanguagePreference) => void;
   onTheme: (theme: string) => void;
@@ -129,6 +131,8 @@ export default function SettingsDialog({
   theme,
   display,
   autoSave,
+  hasPath = false,
+  autoSavePaused = false,
   onAutoSave,
   onLanguage,
   onTheme,
@@ -195,9 +199,15 @@ export default function SettingsDialog({
               <div className="settings-row">
                 <AutoSaveSwitch enabled={autoSave} onToggle={onAutoSave} />
               </div>
-              <p className="settings-hint">
-                {t("Choose a save location first to enable automatic saving.")}
-              </p>
+              {autoSave && (autoSavePaused || !hasPath) && (
+                <p className="settings-hint">
+                  {t(
+                    autoSavePaused
+                      ? "Auto-save paused"
+                      : "Choose a save location first to enable automatic saving.",
+                  )}
+                </p>
+              )}
             </>
           )}
           {section === "Appearance" && (

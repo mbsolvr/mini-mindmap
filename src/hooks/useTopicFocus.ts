@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { RefObject, Dispatch, SetStateAction } from "react";
 import type { Workspace } from "../types.ts";
+import { visibleCanvas } from "./useCanvas.ts";
 interface Options {
   selected: string | null;
   viewKey: object;
@@ -34,7 +35,7 @@ export function useTopicFocus({
       : null;
     if (!card || !canvasRef.current || multiKeys.size > 1) return;
     const bounds = card.getBoundingClientRect(),
-      viewport = canvasRef.current.getBoundingClientRect(),
+      viewport = visibleCanvas(canvasRef.current),
       margin = 20;
     const dx =
       bounds.left < viewport.left + margin
@@ -43,8 +44,8 @@ export function useTopicFocus({
           ? viewport.right - margin - bounds.right
           : 0;
     const dy =
-      bounds.top < viewport.top + 70
-        ? viewport.top + 70 - bounds.top
+      bounds.top < viewport.top + margin
+        ? viewport.top + margin - bounds.top
         : bounds.bottom > viewport.bottom - margin
           ? viewport.bottom - margin - bounds.bottom
           : 0;
