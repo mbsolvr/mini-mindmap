@@ -18,9 +18,15 @@ assets/1.png           shared binary image
 assets/2.jpg
 ```
 
-Maps contain image paths rather than base64 image data. Identical images share one asset across the entire workspace. Each topic owns its children and optional content/style fields; relations and summary membership are stored once on the map root using topic IDs. Floating topics and notes have map-space coordinates. Topic `notes` (plain text) and `labels` (a string array) retain imported XMind information, although the editor does not currently display or edit these fields.
+A topic can have editable plain-text notes, labels and a web link. A map stores relations and summary membership on its root using topic IDs. Floating topics and notes use map coordinates. Images are stored once per workspace and referenced by path.
 
-The manifest uses archive version 2, or version 4 when summaries are present; the in-memory document version remains 2. Native entries use STORE compression, which keeps the existing native size validation and avoids repeatedly recompressing documents during auto-save. XMind support does not require a second native schema or a migration.
+### Compatibility
+
+The current beta reads and writes **version 4 only**. The manifest, in-memory document and recovery JSON use the same numeric version, including single maps without summaries. Native ZIP entries use STORE compression. Application versions and XMind extension versions are independent.
+
+Before upgrading from an earlier beta, save any pending edits and keep a copy of the old app and files. Version 2 files and drafts cannot be opened in this build. Opening an unsupported file must leave the current workspace and save destination intact. Choose Keep on an unreadable recovery draft to retain it.
+
+The fixed reference workspace in `tests/fixtures/reference.minimap` was written by the v0.3.0 writer with summaries, two tabs, a relation, image, labels, notes and a link. Its expected document is stored alongside it. Never regenerate the fixture during a test. From the first stable release, keep fixtures for every released native format and verify read, save and reopen without loss. When the format changes, retain the older readers or add a tested migration before release.
 
 ## Exported `.xmind` container
 

@@ -52,7 +52,7 @@ test('workspace budget caches immutable tabs without re-reading image payloads',
 });
 
 test('XMind export checks its generated format against the reader budget before writing', async () => {
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0,
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0,
     tabs: Array(9).fill(wideMap(5000)) };
   checkWorkspaceBudget(workspace.tabs);
   await assert.rejects(createXmind(workspace), /structure/);

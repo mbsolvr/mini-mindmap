@@ -30,7 +30,7 @@ test('complex workspace survives editing, cross-tree moves and archive round tri
 });
 
 test('supported node count and depth boundaries remain consistent', () => {
-  const map = tree => JSON.stringify({ format: 'mini-mindmap', version: 2, type: 'map', ...tree });
+  const map = tree => JSON.stringify({ format: 'mini-mindmap', version: 4, type: 'map', ...tree });
   assert.equal(parseDocument(map(wideMap(5000))).tree.children.length, 4999);
   assert.doesNotThrow(() => parseDocument(map(deepMap(100))));
   assert.throws(() => parseDocument(map(deepMap(101))), /complex/);
@@ -61,7 +61,7 @@ test('seeded repeated moves preserve every topic, connection and saved structure
     assert.equal(map.tree.relations[0].to, 'n1');
     validateMapLimits(map);
     if (i % 20 === 0) {
-      const doc = { format: 'mini-mindmap', version: 2, type: 'map', ...map };
+      const doc = { format: 'mini-mindmap', version: 4, type: 'map', ...map };
       const restored = parseDocument(await readArchive(await createArchive(JSON.stringify(doc))));
       assert.deepEqual(allKeys(restored).sort(), expected);
       assert.deepEqual(restored.tree.relations, map.tree.relations);

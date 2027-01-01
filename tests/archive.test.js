@@ -6,17 +6,34 @@ import { parseDocument } from "../src/model.ts";
 import { MAX_PARSE_CONTAINERS } from "../src/parseBudget.ts";
 import { readFile } from "node:fs/promises";
 
-test("reference file opens and round trips", async () => {
+test("frozen v4 workspace from the beta writer opens and round trips", async () => {
   const fixture = await readFile(new URL("./fixtures/reference.minimap", import.meta.url));
   const expected = JSON.parse(await readFile(new URL("./fixtures/reference.json", import.meta.url), "utf8"));
   assert.deepEqual(parseDocument(await readArchive(fixture.toString("base64"))), expected);
   assert.deepEqual(parseDocument(await readArchive(await createArchive(JSON.stringify(expected)))), expected);
 });
 
+test("even a blank map is v4 and other native versions are rejected", async () => {
+  const doc = { format: "mini-mindmap", version: 4, type: "map",
+    tree: { key: "root", text: "", children: [] } };
+  const data = await createArchive(JSON.stringify(doc));
+  const zip = await JSZip.loadAsync(data, { base64: true });
+  const manifest = JSON.parse(await zip.file("manifest.json").async("string"));
+  assert.equal(manifest.version, 4);
+  assert.deepEqual(parseDocument(await readArchive(data)), doc);
+  for (const version of [2, 3, 5, "4", null, undefined]) {
+    const json = JSON.stringify({ ...doc, version });
+    assert.throws(() => parseDocument(json), /version/);
+    await assert.rejects(createArchive(json), /version/);
+    zip.file("manifest.json", JSON.stringify({ ...manifest, version }));
+    await assert.rejects(readArchive(await zip.generateAsync({ type: "base64" })), /unsupported|version/);
+  }
+});
+
 test("manifest metadata shares the map parsing budget without losing the exact boundary", async () => {
   for (const type of ["map", "workspace"]) {
     const zip = new JSZip();
-    const manifest = { format: "mini-mindmap", version: 2, type, active: 0, maps: ["maps/1.json"],
+    const manifest = { format: "mini-mindmap", version: 4, type, active: 0, maps: ["maps/1.json"],
       padding: Array(MAX_PARSE_CONTAINERS - (type === "workspace" ? 10 : 8)).fill({}) };
     zip.file("maps/1.json", JSON.stringify({ tree: { key: "root", text: "", children:
       ["a", "b"].map(key => ({ key, text: key, children: [] })) } }), { createFolders: false });
@@ -30,7 +47,7 @@ test("manifest metadata shares the map parsing budget without losing the exact b
 
 test("repeated edits and archive round trips preserve a large map", async () => {
   const tree = { key: "root", text: "root", children: Array.from({ length: 1000 }, (_, i) => ({ key: `n${i}`, text: `Topic ${i} 测试`, children: [] })) };
-  let map = { format: "mini-mindmap", version: 2, type: "map", tree };
+  let map = { format: "mini-mindmap", version: 4, type: "map", tree };
   for (let iteration = 0; iteration < 15; iteration++) {
     const index = (iteration * 67) % tree.children.length;
     map.tree.children[index].text = `Edited ${iteration} 中文`;
@@ -41,7 +58,7 @@ test("repeated edits and archive round trips preserve a large map", async () => 
 });
 
 test("large images survive saving and individual images are limited to 10 MB", async () => {
-  const makeMap = size => ({ format: "mini-mindmap", version: 2, type: "map", tree: { key: "root", text: "image", children: [], image: { src: `data:image/png;base64,${Buffer.alloc(size, 42).toString("base64")}` } } });
+  const makeMap = size => ({ format: "mini-mindmap", version: 4, type: "map", tree: { key: "root", text: "image", children: [], image: { src: `data:image/png;base64,${Buffer.alloc(size, 42).toString("base64")}` } } });
   const original = makeMap(4 * 1024 * 1024);
   assert.deepEqual(parseDocument(await readArchive(await createArchive(JSON.stringify(original)))), original);
   await assert.rejects(createArchive(JSON.stringify(makeMap(10 * 1024 * 1024 + 1))), /10 MB/);
@@ -53,7 +70,7 @@ test("large images survive saving and individual images are limited to 10 MB", a
 test("workspace archive preserves maps, images, styles and connections", async () => {
   const image = "data:image/png;base64,iVBORw0KGgo=";
   const tree = { key: "root", text: "中文", children: [{ key: "child", text: "picture", children: [], image: { src: image, caption: "caption" }, textStyle: { bold: true } }], relations: [{ relKey: "r", from: "root", to: "child", label: "link" }] };
-  const original = { format: "mini-mindmap", version: 2, type: "workspace", active: 1, tabs: [{ tree }, { tree: { key: "other", text: "other", children: [], image: { src: image } } }] };
+  const original = { format: "mini-mindmap", version: 4, type: "workspace", active: 1, tabs: [{ tree }, { tree: { key: "other", text: "other", children: [], image: { src: image } } }] };
   const encoded = await createArchive(JSON.stringify(original));
   const zip = await JSZip.loadAsync(encoded, { base64: true });
   assert.deepEqual(Object.keys(zip.files).sort(), ["assets/1.png", "manifest.json", "maps/1.json", "maps/2.json"]);
@@ -63,7 +80,7 @@ test("workspace archive preserves maps, images, styles and connections", async (
 
 test("floating topics and notes survive archive round trips and share image assets", async () => {
   const image = "data:image/png;base64,iVBORw0KGgo=";
-  const original = { format: "mini-mindmap", version: 2, type: "map", tree: { key: "root", text: "Root", children: [] }, floatingTopics: [{ x: -150, y: 42, tree: { key: "free", text: "Independent", children: [{ key: "child", text: "image", children: [], image: { src: image } }] } }], floatingNotes: [{ key: "note", text: "Notes\n说明", x: 50, y: -22, textStyle: { bold: true, underline: true, size: 18, color: "#c45850" } }] };
+  const original = { format: "mini-mindmap", version: 4, type: "map", tree: { key: "root", text: "Root", children: [] }, floatingTopics: [{ x: -150, y: 42, tree: { key: "free", text: "Independent", children: [{ key: "child", text: "image", children: [], image: { src: image } }] } }], floatingNotes: [{ key: "note", text: "Notes\n说明", x: 50, y: -22, textStyle: { bold: true, underline: true, size: 18, color: "#c45850" } }] };
   const archive = await createArchive(JSON.stringify(original));
   assert.deepEqual(parseDocument(await readArchive(archive)), original);
   assert.throws(() => parseDocument(JSON.stringify({ ...original, floatingNotes: [{ key: "root", text: "duplicate", x: 0, y: 0 }] })), /Invalid floating note/);
@@ -72,7 +89,7 @@ test("floating topics and notes survive archive round trips and share image asse
 });
 
 test("archive rejects corrupt, unsupported and missing resources", async () => {
-  const doc = { format: "mini-mindmap", version: 2, type: "map", tree: { key: "a", text: "root", children: [], image: { src: "data:image/png;base64,AAAA" } } };
+  const doc = { format: "mini-mindmap", version: 4, type: "map", tree: { key: "a", text: "root", children: [], image: { src: "data:image/png;base64,AAAA" } } };
   const encoded = await createArchive(JSON.stringify(doc));
   const bytes = Buffer.from(encoded, "base64");
   const marker = bytes.indexOf(Buffer.from("mini-mindmap"));
@@ -96,7 +113,7 @@ test("archive rejects corrupt, unsupported and missing resources", async () => {
 
 test("archive rejects mismatched local names and Unicode name overrides", async () => {
   const zip = new JSZip();
-  zip.file("manifest.json", JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", active: 0, maps: ["maps/10.json"] }));
+  zip.file("manifest.json", JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", active: 0, maps: ["maps/10.json"] }));
   zip.file("maps/10.json", JSON.stringify({ tree: { key: "root", text: "", children: [], image: { src: "assets/1.png" } } }), { createFolders: false });
   zip.file("assets/1.png", Buffer.alloc(1024, 42), { createFolders: false });
   const original = await zip.generateAsync({ type: "nodebuffer", compression: "STORE" });
@@ -125,7 +142,7 @@ test("archive rejects mismatched local names and Unicode name overrides", async 
 });
 
 test("archive rejects excessive entry counts and expanded image references", async () => {
-  const encoded = await createArchive(JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", tree: { key: "root", text: "root", children: [] } }));
+  const encoded = await createArchive(JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", tree: { key: "root", text: "root", children: [] } }));
   const bytes = Buffer.from(encoded, "base64");
   const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   bytes.writeUInt16LE(10001, end + 8);
@@ -133,7 +150,7 @@ test("archive rejects excessive entry counts and expanded image references", asy
   await assert.rejects(readArchive(bytes.toString("base64")), /10000 entry/);
 
   const zip = new JSZip();
-  zip.file("manifest.json", JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", active: 0, maps: ["maps/1.json"] }));
+  zip.file("manifest.json", JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", active: 0, maps: ["maps/1.json"] }));
   zip.file("maps/1.json", JSON.stringify({ tree: { key: "root", text: "root", children: Array.from({ length: 193 }, (_, i) => ({ key: String(i), text: "", children: [], image: { src: "assets/1.png" } })) } }), { createFolders: false });
   zip.file("assets/1.png", Buffer.alloc(1024 * 1024), { createFolders: false });
   await assert.rejects(readArchive(await zip.generateAsync({ type: "base64", compression: "STORE" })), /256 MB/);

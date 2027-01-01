@@ -21,7 +21,7 @@ def sample_map(count):
     nodes = [{"key": f"n{i}", "text": f"Topic {i}", "children": []} for i in range(count)]
     for i in range(1, count):
         nodes[(i - 1) // 4]["children"].append(nodes[i])
-    return {"format": "mini-mindmap", "version": 2, "type": "map", "tree": nodes[0]}
+    return {"format": "mini-mindmap", "version": 4, "type": "map", "tree": nodes[0]}
 
 
 def distribution(samples):

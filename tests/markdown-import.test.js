@@ -55,7 +55,7 @@ test("round-trips exported Markdown with labels, multi-line notes, links and sty
   // Ensure produced document passes native schema validation.
   const map = outlineToMap(roots, "Fallback", "slate");
   const validated = parseDocument(
-    JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", ...map }),
+    JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", ...map }),
   );
   assert.equal(validated.type, "map");
   assert.equal(validated.tree.template, "slate");

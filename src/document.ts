@@ -1,3 +1,4 @@
+import { NATIVE_VERSION } from "./types.ts";
 import type { Document, MapContent, MindNode, TextStyle } from "./types.ts";
 import { makeKey } from "./ids.ts";
 import { hasSummaryOverlap, summaryIndex } from "./summaryConflicts.ts";
@@ -18,7 +19,7 @@ export function parseDocument(text: string): Document {
   const data = parsed as Record<string, unknown>;
   if (
     data.format !== "mini-mindmap" ||
-    data.version !== 2 ||
+    data.version !== NATIVE_VERSION ||
     (data.type !== "map" && data.type !== "workspace")
   )
     throw new Error("Invalid map file format or version");
@@ -276,7 +277,7 @@ export function parseDocument(text: string): Document {
     checkWorkspaceBudget(tabs);
     return {
       format: "mini-mindmap",
-      version: 2,
+      version: NATIVE_VERSION,
       type: "workspace",
       active: data.active,
       tabs,
@@ -285,5 +286,5 @@ export function parseDocument(text: string): Document {
   if (!data.tree) throw new Error("Invalid map file format or version");
   const map = content(data);
   checkWorkspaceBudget([map]);
-  return { format: "mini-mindmap", version: 2, type: "map", ...map };
+  return { format: "mini-mindmap", version: NATIVE_VERSION, type: "map", ...map };
 }

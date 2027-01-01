@@ -28,11 +28,11 @@ test("tab view identity survives edits while duplicate maps remain independent",
 
 test("map validation rejects malformed styles and connections and applies limits per map", () => {
   const root = { key: "root", text: "r", children: [] };
-  const document = tree => JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", tree });
+  const document = tree => JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", tree });
   assert.throws(() => parseDocument(document({ ...root, textStyle: { size: {} } })), /style/);
   assert.throws(() => parseDocument(document({ ...root, relations: [{ relKey: "a", from: "root", to: "missing", label: "" }] })), /connection/);
   const many = { ...root, children: Array.from({ length: 4999 }, (_, i) => ({ key: String(i), text: "", children: [] })) };
-  assert.doesNotThrow(() => parseDocument(JSON.stringify({ format: "mini-mindmap", version: 2, type: "workspace", active: 0, tabs: [{ tree: many }, { tree: many }] })));
+  assert.doesNotThrow(() => parseDocument(JSON.stringify({ format: "mini-mindmap", version: 4, type: "workspace", active: 0, tabs: [{ tree: many }, { tree: many }] })));
   assert.throws(() => parseDocument(document({ ...many, children: [...many.children, { key: "extra", text: "", children: [] }] })), /complex/);
   let deep = { key: "leaf", text: "", children: [] };
   for (let i = 0; i < 100; i++) deep = { key: `d${i}`, text: "", children: [deep] };
@@ -49,13 +49,13 @@ test("children change immutably and can navigate to their parent", () => {
   assert.equal(findParent(result, result.key), null);
 });
 test("single maps and workspaces preserve node and tab properties", () => {
-  const raw = { format: "mini-mindmap", version: 2, type: "map", tree: { key: "root", text: "", image: { src: "data:image/png;base64,AA==" }, textStyle: { bold: true }, children: [] } };
+  const raw = { format: "mini-mindmap", version: 4, type: "map", tree: { key: "root", text: "", image: { src: "data:image/png;base64,AA==" }, textStyle: { bold: true }, children: [] } };
   const single = parseDocument(JSON.stringify(raw));
   assert.deepEqual(Object.keys(JSON.parse(serializeWorkspace(workspaceFromDocument(single)))), ["format", "version", "type", "tree"]);
   assert.throws(() => parseDocument(JSON.stringify({ ...raw, version: 1 })), /version/);
   assert.deepEqual(single.tree.image, raw.tree.image);
   assert.equal(single.tree.textStyle.bold, true);
-  const ws = { format: "mini-mindmap", version: 2, type: "workspace", active: 1, tabs: [{ name: "one", tree: raw.tree }, { label: "two", tree: raw.tree }] };
+  const ws = { format: "mini-mindmap", version: 4, type: "workspace", active: 1, tabs: [{ name: "one", tree: raw.tree }, { label: "two", tree: raw.tree }] };
   const restored = parseDocument(serializeWorkspace(ws));
   assert.equal(restored.format, "mini-mindmap");
   assert.equal(restored.type, "workspace");
@@ -63,8 +63,8 @@ test("single maps and workspaces preserve node and tab properties", () => {
   assert.equal(restored.tabs[1].label, undefined);
   assert.deepEqual(restored.tabs[1].tree.image, raw.tree.image);
   assert.equal(parseDocument(serializeWorkspace(workspaceFromDocument(single))).tree.textStyle.bold, true);
-  assert.throws(() => parseDocument('{"format":"mini-mindmap","version":2,"type":"workspace","active":0,"tabs":[]}'), /workspace/);
-  assert.throws(() => parseDocument('{"format":"mini-mindmap","version":2,"type":"map","tree":{"text":"x","children":[{"key":"x","text":"a"},{"key":"x","text":"b"}]}}'), /duplicate/);
+  assert.throws(() => parseDocument('{"format":"mini-mindmap","version":4,"type":"workspace","active":0,"tabs":[]}'), /workspace/);
+  assert.throws(() => parseDocument('{"format":"mini-mindmap","version":4,"type":"map","tree":{"text":"x","children":[{"key":"x","text":"a"},{"key":"x","text":"b"}]}}'), /duplicate/);
 });
 test("detects a pasted image and ignores non-image content", () => {
   const file = { type: "image/png" };

@@ -1,3 +1,4 @@
+import { NATIVE_VERSION } from "./types.ts";
 import { makeKey, parseDocument } from "./model.ts";
 import {
   MAX_IMAGE_BYTES,
@@ -389,7 +390,7 @@ export async function readXmind(
   }
   const serialized = JSON.stringify({
     format: "mini-mindmap",
-    version: 2,
+    version: NATIVE_VERSION,
     type: "workspace",
     active,
     tabs,

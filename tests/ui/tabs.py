@@ -139,7 +139,7 @@ def navigation(ui):
     # One overflowing tab strip and a tall map exercise both toolbar layouts.
     tabs = [{'tree': topic('map-' + str(i))} for i in range(13)]
     tabs[0]['tree'] = topic('A', children=[topic('task-' + str(i)) for i in range(18)])
-    fixture = dict(format='mini-mindmap', version=2, type='workspace', active=0, tabs=tabs)
+    fixture = dict(format='mini-mindmap', version=4, type='workspace', active=0, tabs=tabs)
     ui.script("""localStorage.setItem('mini-mindmap-auto-save','true');
               localStorage.removeItem('mini-mindmap-display');
               sessionStorage.setItem('recovery',arguments[0])""", json.dumps(fixture))

@@ -1,3 +1,4 @@
+import { NATIVE_VERSION } from "./types.ts";
 import { parseDocument } from "./model.ts";
 import type { MapContent, MindNode } from "./types.ts";
 import { MAX_IMAGE_BYTES, validateFileTabCount } from "./limits.ts";
@@ -78,7 +79,7 @@ export async function createArchive(contents: string): Promise<string> {
     "manifest.json",
     JSON.stringify({
       format: "mini-mindmap",
-      version: tabs.some((tab) => tab.tree.summaries?.length) ? 4 : 2,
+      version: NATIVE_VERSION,
       type: document.type,
       active: document.type === "workspace" ? document.active : 0,
       maps,
@@ -123,7 +124,7 @@ export async function readArchive(contents: string): Promise<string> {
   if (
     !manifest ||
     manifest.format !== "mini-mindmap" ||
-    (manifest.version !== 2 && manifest.version !== 4) ||
+    manifest.version !== NATIVE_VERSION ||
     (manifest.type !== "map" && manifest.type !== "workspace") ||
     !Array.isArray(manifest.maps) ||
     !manifest.maps.length ||
@@ -182,7 +183,7 @@ export async function readArchive(contents: string): Promise<string> {
       JSON.stringify({
         ...data,
         format: "mini-mindmap",
-        version: 2,
+        version: NATIVE_VERSION,
         type: "map",
       }),
     );
@@ -217,10 +218,10 @@ export async function readArchive(contents: string): Promise<string> {
   }
   const result = JSON.stringify(
     manifest.type === "map"
-      ? { format: "mini-mindmap", version: 2, type: "map", ...tabs[0] }
+      ? { format: "mini-mindmap", version: NATIVE_VERSION, type: "map", ...tabs[0] }
       : {
           format: "mini-mindmap",
-          version: 2,
+          version: NATIVE_VERSION,
           type: "workspace",
           active: manifest.active,
           tabs,

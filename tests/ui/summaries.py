@@ -4,7 +4,7 @@ from .browser import contrast_ratio, request, topic, wait_for
 
 
 def layouts(ui):
-    fixture = {'format': 'mini-mindmap', 'version': 2, 'type': 'map', 'tree': {
+    fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': {
         'key': 'root', 'text': 'Root', 'layout': 'mindmap',
         'children': [topic('a'), topic('b'), topic('c'), topic('d'), topic('e'),
             topic('outer', children=[topic('outer-a'), topic('outer-b')]),
@@ -51,7 +51,7 @@ def layouts(ui):
     assert not ui.script("return document.querySelector('.map-tools [aria-label=\"Add summary\"]').disabled")
     create_summary(['d', 'e'])
 
-    collision = {'format': 'mini-mindmap', 'version': 2, 'type': 'map', 'tree': {
+    collision = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': {
         'key': 'root', 'text': 'Root', 'layout': 'mindmap',
         'children': [topic('ra'), topic('rb'), topic('rc', children=[topic('right unrelated topic with a long title'), topic('rc2'), topic('rc3')]), topic('re'), topic('rf'),
             topic('rs', children=[topic(f'rd{i}') for i in range(10)]), topic('rs2', children=[topic(f'red{i}') for i in range(10)]),
@@ -79,7 +79,7 @@ def layouts(ui):
     for _ in range(3): ui.click('[aria-label="Zoom In"]')
     wait_for(summary_avoids_branches, 'summary subtrees avoid branches after restoring zoom')
 
-    rules = {'format': 'mini-mindmap', 'version': 2, 'type': 'map', 'tree': {
+    rules = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': {
         'key': 'root', 'text': 'Root', 'layout': 'mindmap',
         'children': [topic('a'), topic('b'), topic('c'), topic('d'), topic('e'),
             topic('parent', children=[topic('child')]), topic('left', side='left')],
@@ -120,7 +120,7 @@ def layouts(ui):
     ui.script("window.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}))")
     wait_for(lambda: ui.script("return !!document.querySelector(`[data-summary-key=\"${arguments[0]}\"]`) && ['a','b','c'].every(k=>document.querySelector(`[data-drop-key=\"${k}\"]`))", grouped), 'undo summary member deletion')
 
-    nested = {'format': 'mini-mindmap', 'version': 2, 'type': 'map', 'tree': {
+    nested = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': {
         'key': 'root', 'text': 'Root', 'children': [topic('parent', children=[
             topic('a', children=[topic('a-child', text='A long visible descendant for summary geometry')]),
             topic('b', children=[topic('b-child')]), topic('summary', children=[topic('summary child')])]), topic('left', side='left')],

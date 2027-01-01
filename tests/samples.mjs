@@ -10,7 +10,7 @@ export function deepMap(depth) {
   return { tree };
 }
 export function richWorkspace() {
-  return { format: 'mini-mindmap', version: 2, type: 'workspace', active: 1, tabs: [
+  return { format: 'mini-mindmap', version: 4, type: 'workspace', active: 1, tabs: [
     { tree: { key: 'r1', text: '中文 🌱', tabTitle: 'Notes', layout: 'mindmap', template: 'default', children: [
       { key: 'a', text: 'https://example.com/a', children: [], side: 'left', image: { src: image, caption: '图' }, textStyle: { bold: true, color: '#c45850', size: 13 } },
       { key: 'b', text: '折叠\nline', collapsed: true, children: [{ key: 'c', text: 'hidden', children: [] }] }

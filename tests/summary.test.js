@@ -11,7 +11,7 @@ import { findNode, treeForKey, updateNode } from "../src/model.ts";
 
 const node = (key, children = []) => ({ key, text: key, children });
 function example() {
-  return createSummary({ format: "mini-mindmap", version: 2, type: "map",
+  return createSummary({ format: "mini-mindmap", version: 4, type: "map",
     tree: node("root", [node("a"), node("b")]),
     floatingTopics: [{ x: 20, y: 30, tree: node("f") }] }, ["a", "f"], "s", "Group");
 }
@@ -50,7 +50,7 @@ test("invalid summary references and duplicates are rejected", () => {
 });
 
 test("nested, duplicate, and crossing summaries are rejected when reopening", () => {
-  let map = { format: "mini-mindmap", version: 2, type: "map", tree: node("root", [node("a", [node("a1"), node("a2")]), node("b"), node("c"), node("d")]) };
+  let map = { format: "mini-mindmap", version: 4, type: "map", tree: node("root", [node("a", [node("a1"), node("a2")]), node("b"), node("c"), node("d")]) };
   map = createSummary(map, ["a", "b"], "s1", "One");
   findNode(map.tree, "s1").children.push(node("child1"), node("child2"));
   for (const topics of [["a", "b"], ["a1", "a2"], ["a", "b", "c"], ["b", "c"], ["s1", "c"], ["child1", "child2"]]) {
@@ -69,7 +69,7 @@ test("nested, duplicate, and crossing summaries are rejected when reopening", ()
 });
 
 test("opening rejects summaries that overlap after filling gaps or cross root sides", () => {
-  const map = { format: "mini-mindmap", version: 2, type: "map", tree: {
+  const map = { format: "mini-mindmap", version: 4, type: "map", tree: {
     ...node("root", [node("a"), node("b"), node("c"), node("s1"), node("s2")]),
     summaries: [{ key: "s1", topics: ["a", "c"] }, { key: "s2", topics: ["b"] }],
   } };
@@ -175,11 +175,11 @@ test("repeated moves preserve summary invariants and immutable undo snapshots", 
     if (next === map) rejected++; else changed++;
     assert.equal(settleSummaries(next), next);
     assert.equal(hasSummaryConflict(next), false);
-    assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", ...next })).type, "map");
+    assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", ...next })).type, "map");
     if (i % 10 === 0) {
       const deleted = removeMapTopics(next, new Set([keys[random(keys.length)]]));
       assert.equal(hasSummaryConflict(deleted), false);
-      assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", ...deleted })).type, "map");
+      assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", ...deleted })).type, "map");
     }
     map = next;
   }
@@ -202,7 +202,7 @@ test("every member-deletion combination leaves valid separate summaries", () => 
       assert.ok(treeForKey(next, summary.key));
       assert.ok(summary.topics.every((key) => !!treeForKey(next, key)));
     }
-    assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", ...next })).type, "map");
+    assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", ...next })).type, "map");
   }
 });
 
@@ -232,7 +232,7 @@ test("summary titles cannot be moved alone or as part of a selection", () => {
 
 test("summary is a sibling of the shallowest selected topic and its node data survives", async () => {
   const tree = node("root", [node("branch", [node("deep")]), node("shallow")]);
-  const map = createSummary({ format: "mini-mindmap", version: 2, type: "map", tree }, ["deep", "shallow"], "s", "Summary");
+  const map = createSummary({ format: "mini-mindmap", version: 4, type: "map", tree }, ["deep", "shallow"], "s", "Summary");
   assert.equal(nodeDepth(map, "s"), nodeDepth(map, "shallow"));
   const summary = map.tree.children.find((item) => item.key === "s");
   summary.children.push(node("child"));
@@ -254,7 +254,7 @@ test("deleting one branch preserves an unselected summary subtree and its connec
   assert.equal(findNode(treeForKey(next, "s"), "s").children[0].key, "child");
   assert.equal(next.tree.relations[0].from, "child");
   assert.equal(nodeDepth(next, "s"), nodeDepth(next, "b"));
-  assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 2, type: "map", ...next })).type, "map");
+  assert.equal(parseDocument(JSON.stringify({ format: "mini-mindmap", version: 4, type: "map", ...next })).type, "map");
 });
 
 test("moving all grouped topics deeper keeps the summary at the shallowest level", () => {
@@ -266,7 +266,7 @@ test("moving all grouped topics deeper keeps the summary at the shallowest level
 });
 
 test("moving a grouped image into its summary preserves the remaining group and the image", async () => {
-  const map = createSummary({ format: "mini-mindmap", version: 2, type: "map", tree: node("root", [node("a"), node("b")]) }, ["a", "b"], "s", "Summary");
+  const map = createSummary({ format: "mini-mindmap", version: 4, type: "map", tree: node("root", [node("a"), node("b")]) }, ["a", "b"], "s", "Summary");
   map.tree.children.find((item) => item.key === "a").image = { src: "data:image/png;base64,AAAA" };
   findNode(map.tree, "s").textStyle = { bold: true, color: "#123456" };
   const next = moveMapTopics(map, ["a"], { kind: "attach", key: "s", position: "inside", side: null, layout: "mindmap" });

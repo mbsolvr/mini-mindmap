@@ -137,7 +137,7 @@ test("topic link normalization enforces HTTP/HTTPS and supports shorthand domain
 test("notes, labels and links round-trip cleanly through minimap archives and XMind workbooks", async () => {
   const workspace = {
     format: "mini-mindmap",
-    version: 2,
+    version: 4,
     type: "workspace",
     active: 0,
     tabs: [
