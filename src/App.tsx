@@ -36,18 +36,8 @@ import type { NodeHandlers } from "./components/MindNode.tsx";
 import { resolveLayout } from "./layouts.ts";
 import { resolveTemplate } from "./templates.ts";
 import { aiMindmapPrompt } from "./aiPrompt.ts";
-import {
-  copyTextToClipboard,
-  readTextFromClipboard,
-  validateClipboardText,
-} from "./clipboard.ts";
-import { validateTabCount } from "./limits.ts";
-import {
-  isBlankMap,
-  outlineToMap,
-  parseMarkdownOutline,
-  parseOutlinePaste,
-} from "./markdownImport.ts";
+import { copyTextToClipboard } from "./clipboard.ts";
+import { editorSelector, useOutlinePaste } from "./hooks/useOutlinePaste.ts";
 import {
   adjacentNode,
   handleEditorShortcut,
@@ -81,7 +71,6 @@ import { createSummary, prepareSummaryTopics } from "./summaries.ts";
 import { revealTopic } from "./search.ts";
 
 const noFloatingTopics: FloatingTopic[] = [];
-const editorSelector = "input,textarea,select,[contenteditable]";
 
 export default function App() {
   const {
@@ -133,7 +122,6 @@ export default function App() {
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
   const panelRef = useRef<HTMLElement>(null);
   const commitLinkRef = useRef<(() => boolean) | null>(null);
-  const pendingOutlinePaste = useRef<{ cancelled: boolean } | null>(null);
   function commitLink() {
     return commitLinkRef.current?.() ?? true;
   }
@@ -508,85 +496,14 @@ export default function App() {
       setError(String(cause));
     }
   }
-  function pasteOutlineIntoMap(roots: NodeData[]): boolean {
-    if (!roots.length) return false;
-    const ws = workspaceRef.current,
-      map = ws.tabs[ws.active];
-    const targetKey =
-      selected && treeForKey(map, selected) ? selected : map.tree.key;
-    const ok =
-      targetKey === map.tree.key && isBlankMap(map) && roots.length === 1
-        ? changeMap(() => ({
-            tree: {
-              ...roots[0],
-              layout: map.tree.layout,
-              template: map.tree.template,
-            },
-          }))
-        : changeTree(targetKey, (node) => ({
-            ...node,
-            collapsed: false,
-            children: [...node.children, ...roots],
-          }));
-    if (ok) {
-      selectOne(roots[0].key);
-      setStatus("Outline pasted");
-    }
-    return !!ok;
-  }
-  async function pasteOutlineAsTab() {
-    if (
-      pendingOutlinePaste.current ||
-      busyRef.current ||
-      composingRef.current ||
-      !commitLink()
-    )
-      return;
-    const request = { cancelled: false };
-    pendingOutlinePaste.current = request;
-    try {
-      const ws = workspaceRef.current;
-      const raw = await readTextFromClipboard();
-      if (
-        request.cancelled ||
-        ws !== workspaceRef.current ||
-        busyRef.current ||
-        composingRef.current
-      ) {
-        setError("The workspace changed. Please paste the outline again.");
-        return;
-      }
-      const roots = parseMarkdownOutline(raw);
-      if (!roots.length) {
-        setStatus("Copy a Markdown outline first");
-        return;
-      }
-      const nextMap = outlineToMap(
-        roots,
-        t("Imported map"),
-        resolveTemplate(ws.tabs[ws.active].tree.template),
-      );
-      const replaceBlank = ws.tabs.length === 1 && isBlankMap(ws.tabs[0]);
-      if (!replaceBlank) validateTabCount(ws.tabs.length + 1);
-      const nextWorkspace = replaceBlank
-        ? { ...ws, active: 0, tabs: [nextMap] }
-        : {
-            ...ws,
-            active: ws.tabs.length,
-            tabs: [...ws.tabs, nextMap],
-          };
-      if (commit(nextWorkspace)) {
-        closeMenus();
-        setPane("");
-        selectOne(nextMap.tree.key);
-        setStatus("Outline pasted");
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      pendingOutlinePaste.current = null;
-    }
-  }
+  const { pasteOnCanvas, pasteOutlineAsTab, cancelPasteOnFocus } = useOutlinePaste({
+    workspaceRef, commit, changeMap, changeTree, busyRef, composingRef,
+    selected, selectOne, commitLink, setStatus, setError, t,
+    closePanels: () => {
+      closeMenus();
+      setPane("");
+    },
+  });
   function openMetadata(key: string, tab: MetadataTab) {
     if (preview || dragRef.current || panRef.current || !commitLink()) return;
     closeMenus();
@@ -709,11 +626,8 @@ export default function App() {
     undo: () => travel(historyRef.current, redoRef.current),
     redo: () => travel(redoRef.current, historyRef.current),
     key: handleGlobalKey,
-    paste: (event: ClipboardEvent) => {
+    paste: (event) => {
       if (
-        event.defaultPrevented ||
-        busyRef.current ||
-        composingRef.current ||
         openingRef.current ||
         closeTarget ||
         confirmation ||
@@ -729,26 +643,7 @@ export default function App() {
         relationSource
       )
         return;
-      const target = event.target;
-      const active = document.activeElement;
-      if (
-        (target instanceof Element && target.closest(editorSelector)) ||
-        active?.closest(editorSelector)
-      )
-        return;
-      const text = event.clipboardData?.getData("text/plain") || "";
-      let roots: NodeData[];
-      try {
-        roots = parseOutlinePaste(validateClipboardText(text));
-      } catch (cause) {
-        event.preventDefault();
-        setError(cause instanceof Error ? cause.message : String(cause));
-        return;
-      }
-      if (roots.length) {
-        event.preventDefault();
-        pasteOutlineIntoMap(roots);
-      }
+      pasteOnCanvas(event);
     },
   };
   function handleGlobalKey(event: KeyboardEvent) {
@@ -1047,11 +942,7 @@ export default function App() {
     <LanguageProvider value={language}>
       <main
         data-theme={theme}
-        onFocusCapture={(event) => {
-          // A new draft can exist before the workspace snapshot changes.
-          const paste = pendingOutlinePaste.current;
-          if (paste && event.target.closest(editorSelector)) paste.cancelled = true;
-        }}
+        onFocusCapture={cancelPasteOnFocus}
         onPointerDownCapture={guardLinkDraft}
         onClickCapture={guardLinkDraft}
         onContextMenuCapture={guardLinkDraft}

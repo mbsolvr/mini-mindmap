@@ -94,6 +94,22 @@ def metadata(ui):
 
 def clipboard(ui):
     url = '.inspector-field input'
+
+    def paste(target):
+        return ui.script("""const data=new DataTransfer();
+          data.setData('text/plain', '# Plan\\n- First');
+          const e=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
+          document.querySelector(arguments[0]).dispatchEvent(e);
+          return e.defaultPrevented""", target)
+
+    assert not paste('.root-node textarea'), 'text editors keep native paste'
+    assert ui.values() == ['Central Topic']
+    assert paste('.root-node')
+    wait_for(lambda: ui.values() == ['Plan', 'First'], 'canvas paste replaces blank map')
+    ui.click('[aria-label="Undo"]')
+    wait_for(lambda: ui.values() == ['Central Topic'], 'one undo reverts the outline')
+    assert not ui.script("return !!document.querySelector('.tab-dirty')")
+
     def reject_outline(text_js, message):
         ui.script("window.__miniTest.clipboardText=" + text_js)
         ui.file_command('Import', 'Paste outline as tab')
