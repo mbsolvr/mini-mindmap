@@ -94,7 +94,7 @@ export function workspaceShortcut(
   if (["t", "w", "n", "o", "k"].includes(key)) return key;
 }
 
-interface ShortcutCommands {
+export interface ShortcutCommands {
   save: (as: boolean) => void;
   undo: () => void;
   redo: () => void;

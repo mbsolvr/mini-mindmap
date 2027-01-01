@@ -33,12 +33,9 @@ import { resolveLayout } from "./layouts.ts";
 import { resolveTemplate } from "./templates.ts";
 import { aiMindmapPrompt } from "./aiPrompt.ts";
 import { copyTextToClipboard } from "./clipboard.ts";
-import { editorSelector, useOutlinePaste } from "./hooks/useOutlinePaste.ts";
-import {
-  adjacentNode,
-  handleEditorShortcut,
-  workspaceShortcut,
-} from "./keyboard.ts";
+import { useOutlinePaste } from "./hooks/useOutlinePaste.ts";
+import { adjacentNode } from "./keyboard.ts";
+import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts.ts";
 import {
   findNode,
   findParent,
@@ -609,46 +606,17 @@ export default function App() {
     setPan,
     workspace,
   });
-  const actions = useRef<{
-    save: typeof save;
-    undo: () => void;
-    redo: () => void;
-    key: typeof handleGlobalKey;
-    paste: (event: ClipboardEvent) => void;
-  }>(null);
-  actions.current = {
-    save,
-    undo: () => travel(historyRef.current, redoRef.current),
-    redo: () => travel(redoRef.current, historyRef.current),
-    key: handleGlobalKey,
-    paste: (event) => {
-      if (
-        openingRef.current ||
-        closeTarget ||
-        confirmation ||
-        settingsOpen ||
-        preview ||
-        pane ||
-        context ||
-        noteContext ||
-        canvasContext ||
-        relationContext ||
-        dragRef.current ||
-        panRef.current ||
-        relationSource
-      )
-        return;
-      pasteOnCanvas(event);
-    },
-  };
-  function handleGlobalKey(event: KeyboardEvent) {
-    if (event.defaultPrevented || closeTarget || confirmation || settingsOpen)
-      return;
-    if (event.isComposing || event.keyCode === 229 || composingRef.current)
-      return;
-    const modifier = event.ctrlKey || event.metaKey;
-    const target = event.target;
-    if (event.key === "Escape") {
+  const undo = () => travel(historyRef.current, redoRef.current);
+  const redo = () => travel(redoRef.current, historyRef.current);
+
+  useGlobalShortcuts({
+    active: workspace.active,
+    count: workspace.tabs.length,
+    modal: !!(closeTarget || confirmation || settingsOpen),
+    composingRef,
+    blocked: () => !!(preview || dragRef.current || panRef.current || openingRef.current),
+    onEscape: (event) => {
+      const target = event.target;
       if (relationSource) {
         cancelConnection();
         event.preventDefault();
@@ -679,42 +647,8 @@ export default function App() {
         selectOne(selected);
         event.preventDefault();
       }
-      return;
-    }
-    if (
-      modifier &&
-      event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === "v" &&
-      !(target instanceof Element && target.closest(editorSelector))
-    ) {
-      event.preventDefault();
-      if (
-        !event.repeat &&
-        !preview &&
-        !dragRef.current &&
-        !panRef.current &&
-        !openingRef.current &&
-        !relationSource
-      )
-        void pasteOutlineAsTab();
-      return;
-    }
-    const command = workspaceShortcut(
-      event,
-      workspace.active,
-      workspace.tabs.length,
-    );
-    if (command !== undefined) {
-      event.preventDefault();
-      if (
-        preview ||
-        dragRef.current ||
-        panRef.current ||
-        openingRef.current ||
-        (event.repeat && typeof command === "string")
-      )
-        return;
+    },
+    onWorkspace: (command, target) => {
       if (command === "k") {
         openPanel("tabs");
         return;
@@ -728,36 +662,43 @@ export default function App() {
       else if (command === "w") closeTab(workspace.active);
       else if (command === "n") void startWorkspace();
       else if (command === "o") void openCopy();
-      return;
-    }
+    },
+    editor: {
+      zoom: adjustZoom,
+      find: () => openPanel("find"),
+      save,
+      undo,
+      redo,
+      openMenu: (name) => {
+        if (name === "File") openPanel("files");
+        else if (name === "Structure" || name === "View") openPanel("layout");
+        else if (name === "Settings") openSettings();
+        else if (commitLink()) {
+          closeMenus();
+          setPane("");
+          requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLButtonElement>(".map-tools button:enabled")
+              ?.focus(),
+          );
+        }
+      },
+    },
+    onPasteAsTab: () => {
+      if (!relationSource) void pasteOutlineAsTab();
+    },
+    onPaste: (event) => {
+      if (!pane && !context && !noteContext && !canvasContext && !relationContext && !relationSource)
+        pasteOnCanvas(event);
+    },
+    onCanvas: handleCanvasKey,
+  });
+
+  function handleCanvasKey(event: KeyboardEvent) {
+    const target = event.target;
     if (
-      handleEditorShortcut(event, {
-        zoom: adjustZoom,
-        find: () => openPanel("find"),
-        save: (as) => {
-          void actions.current?.save(as);
-        },
-        undo: () => actions.current?.undo(),
-        redo: () => actions.current?.redo(),
-        openMenu: (name) => {
-          if (name === "File") openPanel("files");
-          else if (name === "Structure" || name === "View") openPanel("layout");
-          else if (name === "Settings") openSettings();
-          else if (commitLink()) {
-            closeMenus();
-            setPane("");
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLButtonElement>(".map-tools button:enabled")
-                ?.focus(),
-            );
-          }
-        },
-      })
-    )
-      return;
-    if (
-      modifier ||
+      event.ctrlKey ||
+      event.metaKey ||
       event.altKey ||
       busyRef.current ||
       !(target instanceof Element) ||
@@ -835,20 +776,6 @@ export default function App() {
       }
     }
   }
-  useEffect(() => {
-    function key(event: KeyboardEvent) {
-      actions.current?.key(event);
-    }
-    function paste(event: ClipboardEvent) {
-      actions.current?.paste(event);
-    }
-    window.addEventListener("keydown", key);
-    window.addEventListener("paste", paste);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("paste", paste);
-    };
-  }, []);
   useEffect(() => {
     if (!pane) return;
     const panel = panelRef.current;
@@ -956,8 +883,8 @@ export default function App() {
           canAddSibling={canAddSibling}
           canSummarize={!!summaryTopics}
           connecting={!!relationSource}
-          onUndo={() => actions.current?.undo()}
-          onRedo={() => actions.current?.redo()}
+          onUndo={undo}
+          onRedo={redo}
           onSave={() => void save(false, true)}
           togglePanel={togglePanel}
           openSettings={openSettings}
