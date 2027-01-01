@@ -2,6 +2,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hookRuntime, loadHook, deferred } from "./helpers/hooks.mjs";
 
+test("exports share draft guards and release the busy flag even after failure", async (t) => {
+  const previous = globalThis.window;
+  const runtime = hookRuntime();
+  const { useExports } = await loadHook(new URL("../src/hooks/useExports.ts", import.meta.url), runtime.hooks, {
+    'import { flushSync } from "react-dom";': 'const flushSync = (fn) => fn();',
+  });
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  t.after(() => { runtime.unmount(); globalThis.window = previous; });
+  let valid = false, epochs = 0;
+  const busyRef = { current: false }, errors = [], transitions = [];
+  const hook = runtime.render(() => useExports({
+    busyRef, composingRef: { current: false }, commitLink: () => valid,
+    working(value) { transitions.push(value); busyRef.current = value; },
+    setEpoch() { epochs++; }, setError(value) { if (value) errors.push(value); },
+    mapRef: { current: null }, finishMotion() {},
+  }));
+  await hook.exportMarkdown();
+  await hook.exportPdf();
+  await hook.exportTab(0);
+  await hook.exportXmind();
+  await hook.exportImage("svg");
+  assert.deepEqual(transitions, []);
+  assert.deepEqual(errors, []);
+  valid = true;
+  await hook.exportImage("svg");
+  assert.match(errors[0], /Image export failed:.*Canvas is not ready/);
+  assert.deepEqual(transitions, [true, false]);
+  assert.equal(epochs, 1);
+  assert.equal(busyRef.current, false);
+});
+
 test("PDF export reports a failed image decode instead of printing incomplete content", async () => {
   const runtime = hookRuntime();
   const { useExports } = await loadHook(new URL("../src/hooks/useExports.ts", import.meta.url), runtime.hooks, {
