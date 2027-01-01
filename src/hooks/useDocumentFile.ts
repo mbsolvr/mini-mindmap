@@ -161,7 +161,7 @@ export function useDocumentFile({
         if (!commitEditor(commitLink)) return false;
         openingRef.current = true;
       }
-      let file: { name: string; contents: string } | null;
+      let file: OpenedFile | null;
       if (launched) {
         const result = await invoke("open_launched");
         if (!result) return false;
