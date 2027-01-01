@@ -1,6 +1,6 @@
 import { invoke } from "./tauri.ts";
+import { MAX_CLIPBOARD_BYTES } from "./limits.ts";
 
-const MAX_CLIPBOARD_BYTES = 16 * 1024 * 1024;
 const CLIPBOARD_TOO_LARGE = "Clipboard text exceeds 16 MB";
 
 export function validateClipboardText(text: string): string {

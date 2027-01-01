@@ -8,7 +8,7 @@ import type {
   RelationControls,
   Workspace,
 } from "../types.ts";
-import { MAX_RELATIONS, validRelationControls } from "../limits.ts";
+import { MAX_RELATIONS, RELATION_LIMIT_ERROR, validRelationControls } from "../limits.ts";
 
 type Context = { key: string; x: number; y: number };
 export type RelationContext = {
@@ -89,7 +89,7 @@ export function useRelations({
       return;
     }
     if ((tree.relations?.length || 0) >= MAX_RELATIONS) {
-      setStatus("A map can contain at most 5000 connections");
+      setStatus(RELATION_LIMIT_ERROR);
       return;
     }
     const next = addRelation(

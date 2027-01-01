@@ -1,3 +1,4 @@
+import { MAX_MAP_OBJECTS, MAX_OUTLINE_NOTE_CHARS } from "./limits.ts";
 import { isDefaultRootTitle, makeKey } from "./model.ts";
 import { normalizeTopicNote } from "./topicMetadata.ts";
 import type { MapContent, MindNode } from "./types.ts";
@@ -97,9 +98,8 @@ const LIST_RE = /^([ \t]*)(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(.+)$/;
 const QUOTE_RE = /^[ \t]*>[ \t]?(.*)$/;
 const HR_RE = /^[ \t]*(?:---+|\*\*\*+|___+)[ \t]*$/;
 const FENCE_RE = /^[ \t]*```/;
-// Stop just above the 5000-node map limit so giant pastes fail fast with the standard budget error.
-const MAX_PARSED_TOPICS = 5001;
-const MAX_NOTE_CHARS = 1_000_000;
+// Stop just above the node limit so giant pastes fail fast with the standard budget error.
+const MAX_PARSED_TOPICS = MAX_MAP_OBJECTS + 1;
 
 function parseNormalizedOutline(normalized: string): MindNode[] {
   const cleaned = stripOuterFence(normalized);
@@ -129,7 +129,7 @@ function parseNormalizedOutline(normalized: string): MindNode[] {
     const piece = unescapeMarkdown(rawLine);
     if (!pendingNotes.length && !piece.trim()) return;
     totalNoteChars += piece.length + (pendingNotes.length ? 1 : 0);
-    if (totalNoteChars > MAX_NOTE_CHARS)
+    if (totalNoteChars > MAX_OUTLINE_NOTE_CHARS)
       throw new Error("Outline notes exceed 1,000,000 characters");
     pendingNotes.push(piece);
   }

@@ -196,6 +196,14 @@ mod tests {
     }
 
     #[test]
+    fn native_limits_match_the_editor_contract() {
+        let limits: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/limits.json")).unwrap();
+        assert_eq!(limits["archiveBytes"], crate::storage::MAX_ARCHIVE_BYTES);
+        assert_eq!(limits["clipboardBytes"], MAX_CLIPBOARD_TEXT_BYTES);
+    }
+
+    #[test]
     fn clipboard_text_enforces_size_limit() {
         assert_eq!(validate_clipboard_text("# Title\n- A".into()).unwrap(), "# Title\n- A");
         let oversized = "a".repeat(MAX_CLIPBOARD_TEXT_BYTES + 1);

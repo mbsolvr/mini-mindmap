@@ -1,3 +1,4 @@
+import { MAX_MAP_DEPTH } from "./limits.ts";
 import {
   containsNode,
   findNode,
@@ -216,7 +217,7 @@ export function moveMapTopics(
   }
   function tooDeep(node: MindNode, depth: number): boolean {
     return (
-      depth > 100 || node.children.some((child) => tooDeep(child, depth + 1))
+      depth > MAX_MAP_DEPTH || node.children.some((child) => tooDeep(child, depth + 1))
     );
   }
   if (

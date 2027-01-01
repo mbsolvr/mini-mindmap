@@ -1,12 +1,17 @@
 import { NATIVE_VERSION } from "./types.ts";
 import { parseDocument } from "./model.ts";
 import type { MapContent, MindNode } from "./types.ts";
-import { MAX_IMAGE_BYTES, validateFileTabCount } from "./limits.ts";
-import { openZip, MAX_ARCHIVE_BYTES, MAX_ENTRIES, TOO_LARGE } from "./zip.ts";
+import {
+  MAX_ARCHIVE_BYTES,
+  MAX_DOCUMENT_CHARS,
+  MAX_ENTRIES,
+  MAX_IMAGE_BYTES,
+  validateFileTabCount,
+} from "./limits.ts";
+import { openZip, TOO_LARGE } from "./zip.ts";
 import { checkParseBudget } from "./parseBudget.ts";
 
 const INVALID = "Invalid or unsupported minimap file";
-const MAX_DOCUMENT_CHARS = 256 * 1024 * 1024;
 const imageTypes: Record<string, string> = {
   png: "png",
   jpeg: "jpg",

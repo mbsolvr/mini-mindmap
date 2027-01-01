@@ -1,3 +1,4 @@
+import { MAX_MAP_DEPTH } from "./limits.ts";
 import { treeIndex } from "./topicIndex.ts";
 import type { FloatingTopic, MapContent, MindNode } from "./types.ts";
 import {
@@ -145,7 +146,7 @@ export function alignSummaryLevels(map: MapContent): MapContent {
     if (
       nodeDepth(result, target) +
         treeIndex(sourceTree).get(summary.key)!.height >
-      100
+      MAX_MAP_DEPTH
     )
       continue;
     const parent = findParent(targetTree, target);

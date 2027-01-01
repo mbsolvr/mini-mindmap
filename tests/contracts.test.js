@@ -5,8 +5,14 @@ import { parseDocument, updateNode } from '../src/model.ts';
 import { moveMapTopics } from '../src/mapMove.ts';
 import { removeMapTopic } from '../src/mapOperations.ts';
 import { toMarkdown } from '../src/markdown.ts';
-import { validateMapLimits } from '../src/limits.ts';
+import { MAX_ARCHIVE_BYTES, MAX_CLIPBOARD_BYTES, validateMapLimits } from '../src/limits.ts';
+import limits from './fixtures/limits.json' with { type: 'json' };
 import { deepMap, richWorkspace, wideMap } from './samples.mjs';
+
+test('editor limits match the native file and clipboard contract', () => {
+  assert.equal(MAX_ARCHIVE_BYTES, limits.archiveBytes);
+  assert.equal(MAX_CLIPBOARD_BYTES, limits.clipboardBytes);
+});
 
 test('complex workspace survives editing, cross-tree moves and archive round trips', async () => {
   const source = richWorkspace();

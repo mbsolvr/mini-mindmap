@@ -4,6 +4,9 @@ import { makeKey } from "./ids.ts";
 import { hasSummaryOverlap, summaryIndex } from "./summaryConflicts.ts";
 import {
   MAX_IMAGE_BYTES,
+  MAX_MAP_DEPTH,
+  MAX_MAP_OBJECTS,
+  MAX_SUMMARIES,
   validateMapLimits,
   validRelationControls,
   validateFileTabCount,
@@ -47,8 +50,8 @@ export function parseDocument(text: string): Document {
       !value ||
       typeof value !== "object" ||
       Array.isArray(value) ||
-      depth > 100 ||
-      count > 5000
+      depth > MAX_MAP_DEPTH ||
+      count > MAX_MAP_OBJECTS
     ) {
       throw new Error("Invalid or overly complex topic data");
     }
@@ -146,7 +149,7 @@ export function parseDocument(text: string): Document {
     const floatingNotes = (value.floatingNotes || []).map((entry: unknown) => {
       count++;
       if (
-        count > 5000 ||
+        count > MAX_MAP_OBJECTS ||
         !entry ||
         typeof entry !== "object" ||
         Array.isArray(entry)
@@ -216,7 +219,7 @@ export function parseDocument(text: string): Document {
       }
     }
     if (tree.summaries != null) {
-      if (!Array.isArray(tree.summaries) || tree.summaries.length > 5000)
+      if (!Array.isArray(tree.summaries) || tree.summaries.length > MAX_SUMMARIES)
         throw new Error("Invalid summary data");
       const ids = new Set<string>();
       for (const summary of tree.summaries) {
@@ -229,7 +232,7 @@ export function parseDocument(text: string): Document {
           !topicKeys.has(summary.key) ||
           !Array.isArray(summary.topics) ||
           !summary.topics.length ||
-          summary.topics.length > 5000 ||
+          summary.topics.length > MAX_MAP_OBJECTS ||
           new Set(summary.topics).size !== summary.topics.length ||
           summary.topics.some(
             (key: unknown) =>
