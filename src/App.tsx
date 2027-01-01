@@ -1,6 +1,6 @@
 import { commands, type FileActions } from "./commands.ts";
 import { commitEditor } from "./editor.ts";
-import { fitContextMenu } from "./contextMenu.ts";
+import CanvasContextMenu from "./components/CanvasContextMenu.tsx";
 import React, {
   useMemo,
   useRef,
@@ -10,7 +10,7 @@ import { useContextMenus } from "./hooks/useContextMenus.ts";
 import { useTopicFocus } from "./hooks/useTopicFocus.ts";
 import { useTopicActions } from "./hooks/useTopicActions.ts";
 import Canvas from "./components/Canvas.tsx";
-import { MenuLabel, ToolButton } from "./components/AppMenu.tsx";
+import { ToolButton } from "./components/AppMenu.tsx";
 import FindBar from "./components/FindBar.tsx";
 import { FilePanel, TabSwitcher } from "./components/WorkspacePanels.tsx";
 import WorkspaceToolbar from "./components/WorkspaceToolbar.tsx";
@@ -1086,54 +1086,18 @@ export default function App() {
           }}
         />
         {canvasContext && (
-          <div
-            ref={(menu) => fitContextMenu(menu)}
-            className="context canvas-context"
-            style={{ left: canvasContext.x, top: canvasContext.y }}
-          >
-            <div className="context-actions">
-              <button
-                type="button"
-                onClick={() =>
-                  addFloating("topic", {
-                    x: canvasContext.mapX,
-                    y: canvasContext.mapY,
-                  })
-                }
-              >
-                <MenuLabel label="Add independent topic" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  addFloating("note", {
-                    x: canvasContext.mapX,
-                    y: canvasContext.mapY,
-                  })
-                }
-              >
-                <MenuLabel label="Add floating note" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasContext(null);
-                  void exportImage("png", true);
-                }}
-              >
-                <MenuLabel label="Copy PNG to clipboard" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasContext(null);
-                  setPane("outline");
-                }}
-              >
-                <MenuLabel label="View outline" />
-              </button>
-            </div>
-          </div>
+          <CanvasContextMenu
+            context={canvasContext}
+            onAdd={addFloating}
+            onCopy={() => {
+              setCanvasContext(null);
+              void exportImage("png", true);
+            }}
+            onOutline={() => {
+              setCanvasContext(null);
+              setPane("outline");
+            }}
+          />
         )}
         {preview && (
           <div className="overlay" onClick={() => setPreview(null)}>
