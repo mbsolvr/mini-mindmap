@@ -1,4 +1,4 @@
-import { commands } from "./commands.ts";
+import { commands, type FileActions } from "./commands.ts";
 import { commitEditor } from "./editor.ts";
 import { fitContextMenu } from "./contextMenu.ts";
 import React, {
@@ -439,9 +439,6 @@ export default function App() {
     setRelationSource(null);
     setStatus("Connection creation cancelled");
   }
-  function startWorkspace() {
-    return newWorkspace(t("Central Topic"));
-  }
   async function copyAiPrompt() {
     try {
       await copyTextToClipboard(aiMindmapPrompt(language));
@@ -560,6 +557,22 @@ export default function App() {
     setPan,
     workspace,
   });
+  const fileCommands = {
+    newWorkspace: () => newWorkspace(t("Central Topic")),
+    open: () => openCopy(),
+    save: () => save(false),
+    saveAs: () => save(true),
+    importMaps,
+    importXmind,
+    pasteOutline: pasteOutlineAsTab,
+    copyPrompt: copyAiPrompt,
+    png: () => exportImage("png"),
+    svg: () => exportImage("svg"),
+    pdf: exportPdf,
+    markdown: exportMarkdown,
+    exportTab: () => exportTab(workspace.active),
+    exportXmind,
+  } satisfies FileActions;
   const undo = () => travel(historyRef.current, redoRef.current);
   const redo = () => travel(redoRef.current, historyRef.current);
 
@@ -613,13 +626,12 @@ export default function App() {
       if (typeof command === "number") switchTab(command);
       else if (command === "newTab") addTab();
       else if (command === "closeTab") closeTab(workspace.active);
-      else if (command === "newWorkspace") void startWorkspace();
-      else if (command === "open") void openCopy();
+      else void fileCommands[command]();
     },
     editor: {
       zoom: adjustZoom,
       find: () => openPanel("find"),
-      save,
+      save: (as) => as ? fileCommands.saveAs() : fileCommands.save(),
       undo,
       redo,
       openMenu: (name) => {
@@ -638,7 +650,7 @@ export default function App() {
       },
     },
     onPasteAsTab: () => {
-      if (!relationSource) void pasteOutlineAsTab();
+      if (!relationSource) void fileCommands.pasteOutline();
     },
     onPaste: (event) => {
       if (!pane && !context && !noteContext && !canvasContext && !relationContext && !relationSource)
@@ -786,18 +798,8 @@ export default function App() {
             onClose={closePane}
             path={path}
             busy={busy}
-            onNew={startWorkspace}
-            onOpen={openCopy}
-            onSave={save}
-            onImport={importMaps}
-            onImportXmind={importXmind}
-            onCopyPrompt={() => void copyAiPrompt()}
-            onPasteOutline={() => void pasteOutlineAsTab()}
-            onImage={exportImage}
-            onMarkdown={exportMarkdown}
-            onPdf={exportPdf}
-            onExportTab={() => exportTab(workspace.active)}
-            onExportXmind={exportXmind}
+            actions={fileCommands}
+            onOpenRecent={openCopy}
           />
         )}
         {pane === "tabs" && (

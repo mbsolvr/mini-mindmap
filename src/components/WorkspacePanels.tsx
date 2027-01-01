@@ -1,4 +1,4 @@
-import { commands } from "../commands.ts";
+import { commands, fileItems, type FileActions } from "../commands.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n.ts";
 import { isComposingKey } from "../keyboard.ts";
@@ -31,33 +31,13 @@ export function FilePanel({
   onClose,
   path,
   busy,
-  onNew,
-  onOpen,
-  onSave,
-  onImport,
-  onImportXmind,
-  onCopyPrompt,
-  onPasteOutline,
-  onImage,
-  onMarkdown,
-  onPdf,
-  onExportTab,
-  onExportXmind,
+  actions,
+  onOpenRecent,
 }: PanelProps & {
   path: string;
   busy: boolean;
-  onNew: () => void;
-  onOpen: (recent?: string) => void;
-  onSave: (as: boolean) => void;
-  onImport: () => void;
-  onImportXmind: () => void;
-  onCopyPrompt: () => void;
-  onPasteOutline: () => void;
-  onImage: (format: "svg" | "png") => void;
-  onMarkdown: () => void;
-  onPdf: () => void;
-  onExportTab: () => void;
-  onExportXmind: () => void;
+  actions: FileActions;
+  onOpenRecent: (path: string) => void;
 }) {
   const t = useT();
   const [files, setFiles] = useState<string[]>([]);
@@ -97,23 +77,13 @@ export function FilePanel({
         <MenuActions
           busy={busy}
           onClose={onClose}
-          items={[
-            [commands.newWorkspace.name, onNew, commands.newWorkspace.shortcut],
-            [commands.open.name, () => onOpen(), commands.open.shortcut],
-            [commands.save.name, () => onSave(false), commands.save.shortcut],
-            [commands.saveAs.name, () => onSave(true), commands.saveAs.shortcut],
-          ]}
+          items={fileItems("workspace", actions)}
         />
         <FileSubmenu name="Import" busy={busy}>
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[
-              ["Import as tabs…", onImport, ".minimap"],
-              ["Import XMind…", onImportXmind, ".xmind"],
-              [commands.pasteOutline.name, onPasteOutline, commands.pasteOutline.shortcut],
-              ["Copy AI prompt", onCopyPrompt],
-            ]}
+            items={fileItems("import", actions)}
           />
         </FileSubmenu>
         <FileSubmenu name="Export" busy={busy}>
@@ -121,19 +91,13 @@ export function FilePanel({
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[
-              ["PNG", () => onImage("png"), ".png"],
-              ["SVG", () => onImage("svg"), ".svg"],
-              ["PDF", onPdf, ".pdf"],
-              ["Markdown", onMarkdown, ".md"],
-              ["Mini Mindmap", onExportTab, ".minimap"],
-            ]}
+            items={fileItems("currentTab", actions)}
           />
           <h3>{t(commands.allTabs.name)}</h3>
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[["XMind", onExportXmind, ".xmind"]]}
+            items={fileItems("allTabs", actions)}
           />
         </FileSubmenu>
       </div>
@@ -157,7 +121,7 @@ export function FilePanel({
             title={item}
             onClick={() => {
               onClose();
-              onOpen(item);
+              onOpenRecent(item);
             }}
           >
             <MenuIcon name="File" />

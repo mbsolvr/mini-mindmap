@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commands, shortcut } from "../src/commands.ts";
+import { commands, fileItems, fileMenu, shortcut } from "../src/commands.ts";
 import { adjacentNode, isPlainEnter, deletesImage, workspaceShortcut } from "../src/keyboard.ts";
 const tree = { key: "r", children: [{ key: "a", collapsed: true, children: [{ key: "hidden", children: [] }] }, { key: "b", children: [] }] };
 
@@ -157,4 +157,15 @@ test("displayed shortcuts are unique and dispatch workspace commands by identity
     if (["newWorkspace", "open", "newTab", "closeTab", "allTabs"].includes(id))
       assert.equal(workspaceShortcut(event, 0, 4), id);
   }
+});
+
+test("file menu routes each command once and keeps workspace exports separate", () => {
+  const ids = Object.values(fileMenu).flat().map(([id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  const actions = Object.fromEntries(ids.map(id => [id, () => id]));
+  const run = group => fileItems(group, actions).map(([, invoke]) => invoke());
+  assert.deepEqual(run("workspace"), ["newWorkspace", "open", "save", "saveAs"]);
+  assert.deepEqual(run("import"), ["importMaps", "importXmind", "pasteOutline", "copyPrompt"]);
+  assert.deepEqual(run("currentTab"), ["png", "svg", "pdf", "markdown", "exportTab"]);
+  assert.deepEqual(run("allTabs"), ["exportXmind"]);
 });

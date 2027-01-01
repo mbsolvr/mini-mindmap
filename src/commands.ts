@@ -22,3 +22,38 @@ export function shortcut(event: KeyboardEvent) {
   const modifier = ctrl ? "Ctrl+" : "Alt+";
   return modifier + (event.shiftKey ? "Shift+" : "") + event.key.toUpperCase();
 }
+
+export const fileMenu = {
+  workspace: [
+    ["newWorkspace", commands.newWorkspace],
+    ["open", commands.open],
+    ["save", commands.save],
+    ["saveAs", commands.saveAs],
+  ],
+  import: [
+    ["importMaps", { name: "Import as tabs…", detail: ".minimap" }],
+    ["importXmind", { name: "Import XMind…", detail: ".xmind" }],
+    ["pasteOutline", commands.pasteOutline],
+    ["copyPrompt", { name: "Copy AI prompt" }],
+  ],
+  currentTab: [
+    ["png", { name: "PNG", detail: ".png" }],
+    ["svg", { name: "SVG", detail: ".svg" }],
+    ["pdf", { name: "PDF", detail: ".pdf" }],
+    ["markdown", { name: "Markdown", detail: ".md" }],
+    ["exportTab", { name: "Mini Mindmap", detail: ".minimap" }],
+  ],
+  allTabs: [["exportXmind", { name: "XMind", detail: ".xmind" }]],
+} as const;
+
+type FileGroup = keyof typeof fileMenu;
+type FileCommand = (typeof fileMenu)[FileGroup][number][0];
+export type FileActions = Record<FileCommand, () => void>;
+
+export function fileItems(group: FileGroup, actions: FileActions) {
+  return fileMenu[group].map(([id, command]): [string, () => void, string?] => [
+    command.name,
+    actions[id],
+    "shortcut" in command ? command.shortcut : "detail" in command ? command.detail : undefined,
+  ]);
+}
