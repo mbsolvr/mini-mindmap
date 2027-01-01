@@ -20,6 +20,13 @@ The hook test helper controls state and effect boundaries without a DOM. It comp
 
 ## Commands
 
+Run `python tests/ui_smoke.py` for all browser scenarios. For a focused check
+use `python tests/ui_smoke.py --scenario clipboard`. Other choices are
+`metadata`, `launch`, `zoom` and `workspace`. Each choice starts with a fresh
+profile. The workspace scenario keeps its canvas, file and tab steps together
+because later steps use the maps created earlier. Browser helpers and the
+simulated desktop bridge live in `tests/ui/browser.py`.
+
 - `npm test`: model, archive, command, hook, and rendering tests.
 - `npm run test:ui`: browser regression with an isolated Chromium profile and a simulated Tauri bridge. Requires Chromium and a matching ChromeDriver on `PATH`; `CHROME_BIN` and `CHROMEDRIVER_BIN` can select the browser and matching driver. Poppler tools enable additional PDF checks when available.
 - `npm run test:stress`: 200 edit/move/save/open cycles on a 2001-topic map. Set `MINIMAP_STRESS_CYCLES` to a value from 1 to 10000 for a longer run.

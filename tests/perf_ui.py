@@ -14,7 +14,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from ui_smoke import BRIDGE, ROOT, free_port, request, wait_for
+from ui.browser import BRIDGE, ROOT, free_port, request, wait_for
 
 
 def sample_map(count):
