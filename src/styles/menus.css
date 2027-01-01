@@ -26,17 +26,17 @@
   align-items: center;
   gap: 6px;
   padding: 0 8px;
-  height: 30px;
-  border-radius: 8px;
+  height: var(--control-size);
+  border-radius: var(--control-radius);
   color: var(--ui-muted);
-  font-size: max(12px, calc(13px + var(--font-adjust)));
+  font-size: var(--control-font);
   font-variant-numeric: tabular-nums;
 }
 .panel-toggle .menu-icon,
 .panel-heading .menu-icon {
   color: inherit;
-  width: 16px;
-  height: 16px;
+  width: var(--control-icon);
+  height: var(--control-icon);
 }
 .panel-toggle[aria-expanded="true"],
 .panel-toggle:hover {
@@ -77,7 +77,7 @@
 }
 .tab-menu.context {
   position: fixed;
-  font-size: max(12px, calc(13px + var(--font-adjust)));
+  font-size: var(--control-font);
   width: max-content;
   min-width: 168px;
 }
@@ -87,20 +87,20 @@
 }
 .workspace-panel {
   position: absolute;
-  z-index: 12;
-  top: calc(var(--chrome-top) + var(--chrome-island-height) + 8px);
+  z-index: var(--panel-layer);
+  top: calc(var(--chrome-top) + var(--chrome-island-height) + var(--panel-gap));
   max-height: calc(
     100vh - var(--chrome-top) - var(--chrome-island-height) -
       var(--bottom-bar-height) - 24px
   );
   overflow: auto;
   width: min(370px, calc(100vw - 24px));
-  font-size: max(12px, calc(13px + var(--font-adjust)));
+  font-size: var(--control-font);
 }
 .workspace-panel,
 .file-submenu {
   padding: 8px;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   border: 1px solid var(--ui-border);
   background: var(--ui-surface);
   box-shadow:
@@ -145,7 +145,7 @@
 }
 .layout-panel {
   width: min(256px, calc(100vw - 24px));
-  top: calc(100% + 8px);
+  top: calc(100% + var(--panel-gap));
   right: 0;
   max-height: calc(
     100vh - var(--chrome-clearance) - var(--bottom-bar-height) - 24px

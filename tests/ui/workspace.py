@@ -9,7 +9,19 @@ import zipfile
 from .browser import ROOT, request, wait_for
 
 
+def check_controls(ui):
+    assert ui.script("""
+      const style = selector => getComputedStyle(document.querySelector(selector));
+      const save = style('.quick-save'), find = style('.workspace-actions .panel-toggle');
+      return save.height === '30px' && save.borderRadius === '8px' &&
+        save.height === find.height && save.borderRadius === find.borderRadius &&
+        style('.quick-save .menu-icon').width === '16px' &&
+        style('.workspace-actions').borderRadius === '12px';
+    """), 'toolbar geometry must be independent of theme and language'
+
+
 def settings(ui):
+    check_controls(ui)
     ui.click('.settings-trigger')
     wait_for(lambda: ui.script("return document.querySelector('.settings-dialog')?.open"), 'settings dialog')
     assert ui.script("return document.activeElement === document.querySelector('#settings-title')")
@@ -471,6 +483,7 @@ def export_and_recovery(ui):
             ui.click('.settings-choice summary')
             ui.click(f'.settings-choice[open] .settings-options button:nth-child({index})')
             wait_for(lambda: ui.script("return document.querySelector('main').dataset.theme") == theme, f'{language} {theme} theme')
+            check_controls(ui)
             assert ui.script("return [...document.querySelectorAll('.settings-dialog button,.settings-dialog summary')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} settings overflow'
         ui.click('.settings-actions button:last-child')
         for trigger in ['.file-trigger', '.layout-trigger']:

@@ -101,7 +101,7 @@
   top: var(--chrome-clearance);
   bottom: calc(var(--bottom-bar-height) + 12px);
   right: 12px;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   width: min(320px, 44vw);
 }
 .topic-inspector {

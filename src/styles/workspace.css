@@ -124,6 +124,13 @@
   color: var(--ui-text);
 }
 main {
+  --control-size: 30px;
+  --control-radius: 8px;
+  --control-icon: 16px;
+  --control-font: max(12px, calc(13px + var(--font-adjust, 0px)));
+  --panel-radius: 12px;
+  --panel-gap: 8px;
+  --panel-layer: 12;
   --chrome-top: 10px;
   --chrome-island-height: 40px;
   --chrome-clearance: calc(
@@ -159,11 +166,11 @@ main {
   align-items: center;
   gap: 2px;
   white-space: nowrap;
-  font-size: max(12px, calc(13px + var(--font-adjust)));
+  font-size: var(--control-font);
   padding: 4px;
   min-height: var(--chrome-island-height);
   border: 1px solid var(--ui-border);
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   background: var(--ui-surface);
   box-shadow: var(--island-shadow);
 }
@@ -191,16 +198,16 @@ main {
   justify-content: center;
   align-items: center;
   padding: 0 7px;
-  min-width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  min-width: var(--control-size);
+  height: var(--control-size);
+  border-radius: var(--control-radius);
   font-weight: 500;
 }
 .chrome-island button .menu-icon,
 .find-bar > button .menu-icon {
   color: inherit;
-  width: 16px;
-  height: 16px;
+  width: var(--control-icon);
+  height: var(--control-icon);
 }
 .workspace-actions .quick-save {
   border: 1px solid var(--ui-border);
@@ -221,7 +228,7 @@ main {
   position: absolute;
   top: var(--chrome-clearance);
   right: 12px;
-  z-index: 12;
+  z-index: var(--panel-layer);
   max-width: calc(100vw - 24px);
   padding-left: 11px;
   color: var(--ui-muted);
