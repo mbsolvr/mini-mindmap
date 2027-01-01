@@ -33,9 +33,7 @@ export default function CloseTabDialog({
       <h2 id="close-tab-title">{t("Close tab?")}</h2>
       <p className="close-tab-name">{title || t("Untitled")}</p>
       <p id="close-tab-description">
-        {t(
-          "This tab will be removed from the workspace. Save a copy of the workspace first if you want to keep it.",
-        )}
+        {t("Closing removes this map from the workspace. Undo restores it.")}
       </p>
       <div className="close-tab-actions">
         <button type="button" autoFocus onClick={onCancel}>

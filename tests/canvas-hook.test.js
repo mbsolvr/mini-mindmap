@@ -57,10 +57,10 @@ for (const height of [200, 1400]) {
 test("canvas distinguishes blank clicks from marquee selection", async () => {
   const source = await readFile(new URL("../src/hooks/useCanvas.ts", import.meta.url), "utf8");
   const compiled = await transform(source, { loader: "ts", format: "esm" });
-  const code = compiled.code.replace(/import \{ useEffect, useRef, useState \} from "react";/, 'const { useEffect, useRef, useState } = globalThis.__canvasHookTest;')
+  const code = compiled.code.replace(/import \{([^}]+)\} from "react";/, 'const {$1} = globalThis.__canvasHookTest;')
     .replaceAll('"../selection.ts"', `"${new URL("../src/selection.ts", import.meta.url).href}"`);
   const previous = { hook: globalThis.__canvasHookTest, element: globalThis.Element, document: globalThis.document };
-  globalThis.__canvasHookTest = { useEffect() {}, useRef: value => ({ current: value }), useState: initial => [initial, () => {}] };
+  globalThis.__canvasHookTest = { useEffect() {}, useLayoutEffect() {}, useRef: value => ({ current: value }), useState: initial => [initial, () => {}] };
   globalThis.Element = class {};
   globalThis.document = { activeElement: null };
   let blank = 0, chosen;

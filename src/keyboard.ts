@@ -30,7 +30,7 @@ export function adjacentNode(
   tree: MindNode,
   key: string,
   direction: string,
-  visibleKeys?: ReadonlySet<string>,
+  visibleKeys?: Pick<ReadonlySet<string>, "has">,
 ) {
   const node = findNode(tree, key);
   if (!node || (visibleKeys && !visibleKeys.has(key))) return null;
@@ -73,10 +73,32 @@ export function deletesImage(
   return event.key === "Backspace" || (event.key === "Delete" && !input.value);
 }
 
+export function workspaceShortcut(
+  event: KeyboardEvent,
+  active: number,
+  count: number,
+) {
+  if (
+    !(event.ctrlKey || event.metaKey) ||
+    event.altKey ||
+    isComposingKey(event)
+  )
+    return;
+  const key = event.key.toLowerCase();
+  if (key === "tab")
+    return (active + (event.shiftKey ? -1 : 1) + count) % count;
+  if (event.shiftKey) return;
+  if (key === "pageup") return (active + count - 1) % count;
+  if (key === "pagedown") return (active + 1) % count;
+  if (/^[1-9]$/.test(key)) return key === "9" ? count - 1 : Number(key) - 1;
+  if (["t", "w", "n", "o", "k"].includes(key)) return key;
+}
+
 interface ShortcutCommands {
   save: (as: boolean) => void;
   undo: () => void;
   redo: () => void;
+  find: () => void;
   openMenu: (name: string) => void;
   zoom: (step: number) => void;
 }
@@ -88,6 +110,16 @@ export function handleEditorShortcut(
 ): boolean {
   const modifier = event.ctrlKey || event.metaKey;
   const target = event.target;
+  if (
+    modifier &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "f"
+  ) {
+    event.preventDefault();
+    commands.find();
+    return true;
+  }
   if (modifier && !event.altKey && ["+", "=", "-"].includes(event.key)) {
     event.preventDefault();
     commands.zoom(event.key === "-" ? -0.1 : 0.1);
@@ -124,7 +156,9 @@ export function handleEditorShortcut(
     modifier &&
     !event.altKey &&
     target instanceof Element &&
-    target.matches(".tab-rename, .relation-editor") &&
+    target.matches(
+      ".tab-rename, .relation-editor, .find-bar input, .tab-switcher input",
+    ) &&
     (event.key.toLowerCase() === "z" ||
       (!event.shiftKey && event.key.toLowerCase() === "y"))
   )

@@ -3,6 +3,9 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use tauri::Manager;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 pub(crate) fn export_bytes(format: &str, data: String) -> Result<(&'static str, Vec<u8>), String> {
+    if format == "minimap" {
+        return crate::storage::decode_archive(&data).map(|bytes| ("minimap", bytes));
+    }
     if format == "xmind" {
         return crate::storage::decode_archive(&data)
             .map(|bytes| ("xmind", bytes))
@@ -59,6 +62,7 @@ pub(crate) async fn export_file(
                 match extension {
                     "md" => "Markdown",
                     "xmind" => "XMind",
+                    "minimap" => "Mini Mindmap",
                     _ => "Images",
                 },
                 &[extension],
@@ -130,6 +134,11 @@ mod tests {
         assert!(export_bytes("md", "# 中文\n".into()).is_ok());
         assert!(export_bytes("json", "{}".into()).is_err());
         let archive = include_bytes!("../../tests/fixtures/reference.minimap");
+        assert_eq!(
+            export_bytes("minimap", STANDARD.encode(archive)).unwrap(),
+            ("minimap", archive.to_vec())
+        );
+        assert!(export_bytes("minimap", STANDARD.encode(b"not a zip")).is_err());
         assert_eq!(
             export_bytes("xmind", STANDARD.encode(archive)).unwrap(),
             ("xmind", archive.to_vec())

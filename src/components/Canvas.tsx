@@ -25,7 +25,7 @@ interface Props {
   relation: Omit<RelationProps, "mapRef" | "tree" | "zoom">;
   summary: Omit<
     React.ComponentProps<typeof SummaryLayer>,
-    "mapRef" | "tree" | "floatingTopics" | "zoom" | "node"
+    "mapRef" | "tree" | "floatingTopics" | "node"
   >;
 }
 export default function Canvas({
@@ -76,24 +76,24 @@ export default function Canvas({
         <BranchLayer
           mapRef={mapRef}
           layout={layout}
-          zoom={zoom}
           floatingTopics={floating.topics}
         />
         <MindNode {...nodeProps} />
         <FloatingLayer {...floating} node={nodeProps} zoom={zoom} />
-        <RelationLayer
-          {...relation}
-          mapRef={mapRef}
-          tree={node.node}
-          zoom={zoom}
-          floatingTopics={floating.topics}
-        />
+        {!!node.node.relations?.length && (
+          <RelationLayer
+            {...relation}
+            mapRef={mapRef}
+            tree={node.node}
+            zoom={zoom}
+            floatingTopics={floating.topics}
+          />
+        )}
         <SummaryLayer
           {...summary}
           mapRef={mapRef}
           tree={node.node}
           floatingTopics={floating.topics}
-          zoom={zoom}
           node={nodeProps}
         />
       </div>

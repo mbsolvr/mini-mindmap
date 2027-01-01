@@ -1,4 +1,7 @@
 import { isComposingKey } from "../keyboard.ts";
+import { tabViewKey } from "../model.ts";
+import { fitContextMenu } from "../contextMenu.ts";
+import { MenuLabel } from "./AppMenu.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { MindNode } from "../types.ts";
@@ -13,6 +16,9 @@ interface Props {
   onAdd: () => void;
   onRename: (index: number, title: string) => void;
   onReorder: (from: number, to: number) => void;
+  onDuplicate: (index: number) => void;
+  onExport: (index: number) => void;
+  busy: boolean;
 }
 
 export default function TabBar({
@@ -24,6 +30,9 @@ export default function TabBar({
   onAdd,
   onRename,
   onReorder,
+  onDuplicate,
+  onExport,
+  busy,
 }: Props) {
   const t = useT();
   const tabsRef = useRef<HTMLDivElement>(null),
@@ -33,6 +42,31 @@ export default function TabBar({
   const [editing, setEditing] = useState<number | null>(null),
     [title, setTitle] = useState("");
   const [editingWidth, setEditingWidth] = useState<number>();
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(
+    null,
+  );
+  const target = menu
+    ? tabs.findIndex((tab) => tabViewKey(tab).id === menu.id)
+    : -1;
+  function rename(index: number) {
+    const element = stripRef.current?.children[index];
+    const tree = tabs[index].tree;
+    setEditingWidth(element?.getBoundingClientRect().width);
+    setTitle(tree.tabTitle || tree.text);
+    setEditing(tabViewKey(tabs[index]).id);
+  }
+  const items: [string, () => void, boolean?][] = [
+    ["Rename tab", () => rename(target)],
+    ["Duplicate tab", () => onDuplicate(target)],
+    ["Export tab…", () => onExport(target), busy],
+    ["Move left", () => onReorder(target, target - 1), target === 0],
+    [
+      "Move right",
+      () => onReorder(target, target + 2),
+      target === tabs.length - 1,
+    ],
+    ["Close tab", () => onClose(target), tabs.length === 1],
+  ];
   const dragged = useRef<{ index: number; tab: Props["tabs"][number] } | null>(
     null,
   );
@@ -76,7 +110,7 @@ export default function TabBar({
       container.scrollLeft += bounds.left - viewport.left;
     else if (bounds.right > viewport.right)
       container.scrollLeft += bounds.right - viewport.right;
-  }, [active, tabs.length]);
+  }, [active, tabs.length, overflow.width, overflow.visible]);
   return (
     <>
       <div className="tabs-viewport">
@@ -98,6 +132,15 @@ export default function TabBar({
           ref={tabsRef}
           className="tabs"
           aria-label={t("Map tabs")}
+          onWheel={(event) => {
+            if (
+              overflow.visible &&
+              !event.deltaX &&
+              !event.ctrlKey &&
+              !event.metaKey
+            )
+              event.currentTarget.scrollLeft += event.deltaY;
+          }}
           onScroll={(event) => {
             if (scrollbarRef.current)
               scrollbarRef.current.scrollLeft = event.currentTarget.scrollLeft;
@@ -135,7 +178,7 @@ export default function TabBar({
           >
             {tabs.map((tab, index) => (
               <div
-                key={index}
+                key={tabViewKey(tab).id}
                 className={
                   "tab" +
                   (index === active ? " active" : "") +
@@ -145,7 +188,24 @@ export default function TabBar({
                     ? " tab-drop-after"
                     : "")
                 }
-                style={editing === index ? { width: editingWidth } : undefined}
+                style={
+                  editing === tabViewKey(tab).id
+                    ? { width: editingWidth }
+                    : undefined
+                }
+                onContextMenu={(event) => {
+                  if (editing === tabViewKey(tab).id) return;
+                  event.preventDefault();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setMenu({
+                    id: tabViewKey(tab).id,
+                    x: event.clientX || rect.left,
+                    y: rect.bottom + 4,
+                  });
+                }}
+                onAuxClick={(event) => {
+                  if (event.button === 1 && editing === null) onClose(index);
+                }}
                 onDragOver={(event) => {
                   if (!dragged.current) return;
                   const bounds = event.currentTarget.getBoundingClientRect();
@@ -155,15 +215,17 @@ export default function TabBar({
                   );
                 }}
               >
-                {editing === index ? (
+                {editing === tabViewKey(tab).id ? (
                   <input
                     className="tab-rename"
                     aria-label={t("Rename tab")}
                     autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     onBlur={() => {
-                      onRename(index, title.trim());
+                      if (title !== (tab.tree.tabTitle || tab.tree.text))
+                        onRename(index, title.trim());
                       setEditing(null);
                     }}
                     onKeyDown={(event) => {
@@ -174,7 +236,7 @@ export default function TabBar({
                       if (
                         (event.ctrlKey || event.metaKey) &&
                         !event.altKey &&
-                        ["s", "+", "=", "-"].includes(event.key.toLowerCase())
+                        !["z", "y"].includes(event.key.toLowerCase())
                       )
                         return;
                       if (event.key === "Enter") event.currentTarget.blur();
@@ -201,15 +263,41 @@ export default function TabBar({
                       (tab.tree.tabTitle || tab.tree.text || t("Untitled")) +
                       (dirtyTabs[index] ? ` · ${t("Unsaved changes")}` : "")
                     }
-                    onClick={() => onSelect(index)}
-                    onDoubleClick={(event) => {
-                      setEditingWidth(
-                        event.currentTarget.parentElement?.getBoundingClientRect()
-                          .width,
-                      );
-                      setTitle(tab.tree.tabTitle || tab.tree.text);
-                      setEditing(index);
+                    aria-current={index === active}
+                    title={tab.tree.tabTitle || tab.tree.text || t("Untitled")}
+                    onClick={(event) => {
+                      onSelect(index);
+                      if (event.detail) event.currentTarget.blur();
                     }}
+                    onKeyDown={(event) => {
+                      if (event.key === "F2") {
+                        event.preventDefault();
+                        rename(index);
+                      } else if (
+                        !event.altKey &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        ["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                          event.key,
+                        )
+                      ) {
+                        event.preventDefault();
+                        const next =
+                          event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? tabs.length - 1
+                              : (index +
+                                  (event.key === "ArrowRight" ? 1 : -1) +
+                                  tabs.length) %
+                                tabs.length;
+                        onSelect(next);
+                        stripRef.current?.children[next]
+                          ?.querySelector<HTMLElement>(".tab-open")
+                          ?.focus();
+                      }
+                    }}
+                    onDoubleClick={() => rename(index)}
                   >
                     <span>
                       {tab.tree.tabTitle || tab.tree.text || t("Untitled")}
@@ -239,9 +327,50 @@ export default function TabBar({
           </div>
         </div>
       </div>
-      <button className="new-tab" aria-label={t("New tab")} onClick={onAdd}>
+      <button
+        className="new-tab"
+        aria-label={t("New tab")}
+        title={t("New tab") + " (Ctrl+T)"}
+        onClick={onAdd}
+      >
         ＋
       </button>
+      {menu && target >= 0 && (
+        <div
+          className="context tab-menu"
+          ref={(element) => fitContextMenu(element)}
+          style={{ left: menu.x, top: menu.y }}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              setMenu(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setMenu(null);
+              stripRef.current?.children[target]
+                ?.querySelector<HTMLElement>(".tab-open")
+                ?.focus();
+            }
+          }}
+        >
+          <div className="context-actions">
+            {items.map(([name, action, disabled], i) => (
+              <button
+                key={name}
+                autoFocus={i === 0}
+                disabled={disabled}
+                onClick={() => {
+                  setMenu(null);
+                  action();
+                }}
+              >
+                <MenuLabel label={name} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -1,10 +1,10 @@
 # Performance measurements
 
-The UI benchmark measures a production frontend in headless Chromium using an isolated browser profile and a simulated Tauri bridge. It has been verified on Linux; Windows and macOS runs still need validation. It is repeatable without changing a user's maps or settings. It does not measure the native Tauri WebView, native dialogs, input methods, GPU behavior on a real desktop, or Rust file I/O.
+The UI benchmark measures a production frontend in headless Chromium using an isolated browser profile and a simulated Tauri bridge. It has been verified on Linux and Windows. macOS runs still need validation. It is repeatable without changing a user's maps or settings. It does not measure the native Tauri WebView, native dialogs, input methods, GPU behavior on a real desktop, or Rust file I/O.
 
 ## Run
 
-Install the project dependencies, Python 3, Chromium and a matching ChromeDriver. Then run:
+Install the project dependencies, Python 3, Chromium and a matching ChromeDriver. Add ChromeDriver to `PATH`. On Windows, set `CHROME_BIN` to the full path of `chrome.exe` before running the benchmark.
 
 ```sh
 npm run test:perf-ui -- --output benchmark-local-ui.json

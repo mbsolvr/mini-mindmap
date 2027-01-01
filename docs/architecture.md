@@ -9,7 +9,7 @@
 - `useTopicFocus` owns editor focus and keeping the selected topic visible. It preserves each tab's viewport when switching tabs.
 - `keyboard.ts` contains keyboard decisions and common shortcuts. `App` handles modal guards, Escape priority, and selection-specific actions. Saving from an editor commits its blur handler before writing the file.
 - `useContextMenus` owns topic, note, and canvas context-menu state and screen positioning.
-- `WorkspaceMenu` and `TopicContextMenus` render menus and report user actions. They do not mutate documents.
+- `AppMenu` provides the shared file, export and layout menu controls. `WorkspacePanels` renders file and tab navigation, `WorkspaceMenu` groups layout and export actions, and `TopicContextMenus` handles topic-specific actions. These components report actions to the workspace.
 - `useCanvas`, `useNodeDrag`, and `useRelations` own their respective interaction state.
 - `useRelationDrag` keeps curve previews outside the document and commits once on release. Changing the document or zoom cancels a gesture. Connection controls are map-space offsets from each endpoint's topic center, so moving a topic preserves its handle offset. File parsing validates both controls; export and canvas fitting include curved connections in their bounds.
 

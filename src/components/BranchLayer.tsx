@@ -6,18 +6,14 @@ import type { FloatingTopic, Rect } from "../types.ts";
 export default function BranchLayer({
   mapRef,
   layout,
-  zoom,
   floatingTopics,
 }: {
   mapRef: RefObject<HTMLElement | null>;
   layout: string;
-  zoom: number;
   floatingTopics: FloatingTopic[];
 }) {
   const pathRef = useRef<SVGPathElement>(null);
-  const zoomRef = useRef(zoom);
   const scheduleRef = useRef<(() => void) | null>(null);
-  zoomRef.current = zoom;
   useEffect(() => {
     const current = mapRef.current;
     const currentPath = pathRef.current;
@@ -63,7 +59,7 @@ export default function BranchLayer({
     }
     function update() {
       const origin = map.getBoundingClientRect();
-      const scale = zoomRef.current;
+      const scale = Number(map.dataset.zoom);
       animated.forEach((card) => rects.delete(card));
       animated = (map.getAnimations?.({ subtree: true }) || []).flatMap(
         (animation) => {
@@ -125,15 +121,17 @@ export default function BranchLayer({
     }
     scheduleRef.current = schedule;
     const mutations = new MutationObserver((records) => {
+      // Textarea edits also replace text nodes. ResizeObserver handles any resulting size change.
       if (
         records.some((record) =>
           [...record.addedNodes, ...record.removedNodes].some(
             (node) => node.nodeType === Node.ELEMENT_NODE,
           ),
         )
-      )
+      ) {
         watch();
-      schedule();
+        schedule();
+      }
     });
     watch();
     update();
@@ -147,7 +145,8 @@ export default function BranchLayer({
       scheduleRef.current = null;
     };
   }, [mapRef, layout]);
-  useEffect(() => scheduleRef.current?.(), [zoom, floatingTopics]);
+  // Zoom transforms the paths and cards together in map coordinates.
+  useEffect(() => scheduleRef.current?.(), [floatingTopics]);
   return (
     <svg className="branch-layer" aria-hidden="true">
       <path ref={pathRef} />

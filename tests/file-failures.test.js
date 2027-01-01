@@ -142,6 +142,18 @@ for (const message of [
   });
 }
 
+test("a missing recent file never changes the save target or opens a fallback file", async (t) => {
+  const h = await setup(t, (command, { path }) => {
+    assert.equal(command, "open_recent");
+    assert.equal(path, "/tmp/gone.minimap");
+    throw new Error("Could not read file: missing");
+  });
+  await h.hook.openCopy("/tmp/gone.minimap");
+  h.unchanged();
+  assert.deepEqual(h.calls, ["open_recent"]);
+  assert.match(h.errors[0], /missing/);
+});
+
 test("save and open operations cannot overlap while a write is pending", async (t) => {
   const writing = deferred(),
     started = deferred();

@@ -36,13 +36,35 @@ export function useTabs({
     if (!commit({ ...ws, active: index }, false)) return;
     selectOne(ws.tabs[index].tree.key);
   }
-  function addTab() {
-    const ws = workspaceRef.current,
-      tab = workspaceFromDocument(newDocument(t("Central Topic"))).tabs[0];
-    if (!commit({ ...ws, tabs: [...ws.tabs, tab], active: ws.tabs.length }))
-      return;
+  function insertTab(index: number, source?: Workspace["tabs"][number]) {
+    const ws = workspaceRef.current;
+    const titles = new Set(
+      ws.tabs.map(({ tree }) => tree.tabTitle || tree.text),
+    );
+    const base = source
+      ? (source.tree.tabTitle || source.tree.text || t("Untitled")) +
+        " · " +
+        t("Copy")
+      : t("Central Topic");
+    let title = base;
+    for (let n = 2; titles.has(title); n++) title = base + " " + n;
+    // Each copy gets its own view. Immutable subtrees remain shared until edited.
+    const tab = source
+      ? { ...source, tree: { ...source.tree, tabTitle: title } }
+      : workspaceFromDocument(newDocument(title)).tabs[0];
+    const tabs = ws.tabs.slice();
+    tabs.splice(index, 0, tab);
+    if (!commit({ ...ws, tabs, active: index })) return;
+    cancelRelation();
     selectOne(tab.tree.key);
-    setFocusTarget(tab.tree.key);
+    if (!source) setFocusTarget(tab.tree.key);
+  }
+  function addTab() {
+    insertTab(workspaceRef.current.tabs.length);
+  }
+  function duplicateTab(index: number) {
+    const tab = workspaceRef.current.tabs[index];
+    if (tab) insertTab(index + 1, tab);
   }
   function reorderTab(from: number, insertion: number) {
     const ws = workspaceRef.current,
@@ -75,7 +97,10 @@ export function useTabs({
     const active =
       index < ws.active ? ws.active - 1 : Math.min(ws.active, tabs.length - 1);
     if (!commit({ ...ws, tabs, active })) return;
-    if (index === ws.active) selectOne(tabs[active].tree.key);
+    if (index === ws.active) {
+      cancelRelation();
+      selectOne(tabs[active].tree.key);
+    }
     requestAnimationFrame(() => {
       const focused = document.activeElement;
       if (
@@ -97,6 +122,7 @@ export function useTabs({
   return {
     switchTab,
     addTab,
+    duplicateTab,
     reorderTab,
     closeTab,
     confirmCloseTab,

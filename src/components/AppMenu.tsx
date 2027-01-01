@@ -1,7 +1,13 @@
-import { useEffect, useRef } from "react";
 import { useT } from "../i18n.ts";
 
 const icons: Record<string, string> = {
+  "Workspace files": "M3 5h7l2 3h9v11H3z M3 11h18",
+  "All tabs": "M5 4h14v11H5z M3 19h18",
+  "Duplicate tab": "M9 9h11v11H9z M15 6V4H4v11h2",
+  "Move left": "M20 12H4m7-7-7 7 7 7",
+  "Move right": "M4 12h16m-7-7 7 7-7 7",
+  "Import as tabs…": "M4 3h10l5 5v13H4z M14 3v5h5 M1 13h12m-4-4 4 4-4 4",
+  "Recent files": "M3 12a9 9 0 1 0 3-6L3 9m0-5v5h5 M12 7v5l4 2",
   "New workspace": "M3 4h18v16H3z M3 9h18 M8 14h8 M12 10v8",
   "Open…": "M3 6h7l2 2h9l-2 10H3z",
   File: "M5 3h9l5 5v13H5z M14 3v5h5",
@@ -9,6 +15,7 @@ const icons: Record<string, string> = {
   View: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z",
   Structure: "M12 4v5 M5 20v-6h14v6 M12 9v11 M5 14h14",
   Save: "M4 3h14l2 2v16H4z M7 3v6h9V3 M7 21v-8h10v8",
+  Saved: "M4 12l5 5L20 6",
   "Save As…": "M4 3h14l2 2v16H4z M7 3v6h9V3 M8 17h8 M12 13v8",
   Export: "M12 3v12 M8 11l4 4 4-4 M4 17v4h16v-4",
   "Import XMind…": "M5 3h9l5 5v13H5z M14 3v5h5 M12 10v8 M9 15l3 3 3-3",
@@ -18,6 +25,12 @@ const icons: Record<string, string> = {
   Rename: "M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3",
   Delete: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5",
   "Add Child Topic": "M5 4v16 M5 12h8 M17 8v8 M13 12h8",
+  "Create connection":
+    "M4 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M20 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M6 5h8a3.5 3.5 0 0 1 0 7h-4a3.5 3.5 0 0 0 0 7h8",
+  "Find in map": "M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z M15 15l6 6",
+  "Previous match": "M6 15l6-6 6 6",
+  "Next match": "M6 9l6 6 6-6",
+  Close: "M6 6l12 12 M18 6 6 18",
   "Zoom In": "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z M16 16l4 4 M11 8v6 M8 11h6",
   "Zoom Out": "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z M16 16l4 4 M8 11h6",
   "Fit Canvas": "M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5",
@@ -28,6 +41,17 @@ const icons: Record<string, string> = {
   Outline: "M4 6h2 M9 6h11 M4 12h2 M9 12h11 M4 18h2 M9 18h11",
 };
 Object.assign(icons, {
+  "Reset view": icons["Reset Zoom"],
+  PNG: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
+  SVG: "M12 3 3 12l9 9 9-9z M12 3v8 M10 13a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  PDF: "M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z",
+  Markdown: "M2 5h20v14H2z M5 15V9l3 3 3-3v6 M16 9v6m-2-2 2 2 2-2",
+  XMind: icons["Export XMind…"],
+  "New tab": icons["New workspace"],
+  "Rename tab": icons.Rename,
+  "Close tab": icons.Close,
+  "Export tab…": icons.Export,
+  "Remove from recent files": icons.Close,
   "Add Sibling Topic": "M5 4v16 M5 8h7 M5 16h7 M17 12v8 M13 16h8",
   "Add independent topic": "M4 5h10v10H4z M18 12v8 M14 16h8",
   "Add floating note": "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
@@ -48,7 +72,8 @@ Object.assign(icons, {
   "Fishbone (Right)": "M3 12h17 M7 12l3-5 M12 12l3 5 M16 12l3-5 M20 9v6",
   "Fishbone (Left)": "M4 12h17 M17 12l-3-5 M12 12l-3 5 M8 12 5 7 M4 9v6",
 });
-export function SettingsIcon() {
+icons["Mini Mindmap"] = icons["Mind map"];
+export function MenuIcon({ name }: { name: string }) {
   return (
     <svg
       className="menu-icon"
@@ -60,30 +85,16 @@ export function SettingsIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={icons.Settings} />
+      <path d={icons[name]} />
     </svg>
   );
 }
 export function MenuLabel({ label }: { label: string }) {
   const t = useT(),
-    clean = label.replace(/^✓ /, ""),
-    path = icons[clean];
+    clean = label.replace(/^✓ /, "");
   return (
     <span className="menu-label">
-      {path && (
-        <svg
-          className="menu-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d={path} />
-        </svg>
-      )}
+      {icons[clean] && <MenuIcon name={clean} />}
       <span>
         {label.startsWith("✓ ") ? "✓ " : ""}
         {t(clean)}
@@ -92,167 +103,139 @@ export function MenuLabel({ label }: { label: string }) {
   );
 }
 
+export function ToolButton({
+  name,
+  shortcut,
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  name: string;
+  shortcut?: string;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      aria-label={t(name)}
+      title={shortcut ? `${t(name)} (${shortcut})` : t(name)}
+      {...props}
+    >
+      <MenuIcon name={name} />
+      {children && <span>{children}</span>}
+    </button>
+  );
+}
+
+export function AutoSaveSwitch({
+  enabled,
+  onToggle,
+}: {
+  enabled: boolean;
+  onToggle: () => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="autosave-control"
+      role="switch"
+      aria-checked={enabled}
+      aria-label={t("Auto-save workspace")}
+      onClick={onToggle}
+    >
+      {t("Auto-save workspace")}
+      <span className={"autosave-switch" + (enabled ? " on" : "")}>
+        <span />
+      </span>
+    </button>
+  );
+}
+
 type Action = () => void | Promise<void>;
-type Choice = [string, Action, boolean?];
-type MenuItem = [string, Action | null, (string | Choice[])?];
-interface Props {
-  open: boolean;
-  setOpen: (value: boolean) => void;
-  menu: string;
-  setMenu: (value: string) => void;
-  sections: [string, Action | MenuItem[]][];
+export function MenuActions({
+  items,
+  busy,
+  onClose,
+  className = "",
+}: {
+  items: [string, Action, (string | boolean)?][];
   busy: boolean;
+  onClose: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <div className={"menu-actions " + className}>
+      {items.map(([label, run, detail]) => (
+        <button
+          key={label}
+          type="button"
+          aria-label={t(label)}
+          disabled={busy}
+          aria-pressed={typeof detail === "boolean" ? detail : undefined}
+          onClick={() => {
+            onClose();
+            void run();
+          }}
+        >
+          <MenuLabel label={label} />
+          {typeof detail === "string" && <small>{detail}</small>}
+          {detail === true && (
+            <span className="menu-check" aria-hidden="true">
+              ✓
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function AppMenu({
-  open,
-  setOpen,
-  menu,
-  setMenu,
-  sections,
-  busy,
-}: Props) {
+  name,
+  className,
+  panelRef,
+  children,
+}: {
+  name: string;
+  className: string;
+  panelRef: React.RefObject<HTMLElement | null>;
+  children: React.ReactNode;
+}) {
   const t = useT();
-  const ref = useRef<HTMLDivElement>(null);
-  function close() {
-    setMenu("");
-    setOpen(false);
-  }
-  useEffect(() => {
-    if (!open) return;
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !ref.current?.contains(event.target))
-        close();
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
   return (
-    <div className="app-menu-wrapper" ref={ref}>
-      <button
-        type="button"
-        className="app-menu-btn"
-        aria-label={t("Menu")}
-        aria-expanded={open}
-        onClick={() => {
-          if (open) close();
-          else setOpen(true);
-        }}
-      >
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-      </button>
-      {open && (
-        <nav className="app-menu-list" aria-label={t("Application menu")}>
-          {sections.map(([name, items]) => (
-            <div
-              className={
-                "menu" + (name === "Structure" ? " structure-control" : "")
-              }
-              key={name}
-            >
-              {typeof items === "function" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    close();
-                    void items();
-                  }}
-                >
-                  <MenuLabel label={name} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  aria-expanded={menu === name}
-                  onClick={() => setMenu(menu === name ? "" : name)}
-                >
-                  <MenuLabel label={name} />
-                  <span className="menu-arrow" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              )}
-              {Array.isArray(items) && menu === name && (
-                <div className="dropdown">
-                  {items.map(([label, action, detail]) =>
-                    Array.isArray(detail) ? (
-                      <details
-                        key={label}
-                        className="export-options"
-                        onToggle={(event) => {
-                          const current = event.currentTarget;
-                          if (current.open)
-                            current.parentElement
-                              ?.querySelectorAll<HTMLDetailsElement>(
-                                ":scope > details[open]",
-                              )
-                              .forEach((other) => {
-                                if (other !== current) other.open = false;
-                              });
-                        }}
-                      >
-                        <summary>
-                          <MenuLabel label={label} />
-                        </summary>
-                        <div className="export-submenu">
-                          {detail.map(([title, run, checked]) => (
-                            <button
-                              key={title}
-                              disabled={busy}
-                              aria-pressed={
-                                typeof checked === "boolean"
-                                  ? checked
-                                  : undefined
-                              }
-                              onClick={() => {
-                                close();
-                                void run();
-                              }}
-                            >
-                              <MenuLabel label={title} />
-                              {checked && (
-                                <span className="menu-check" aria-hidden="true">
-                                  ✓
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </details>
-                    ) : (
-                      <button
-                        key={label}
-                        disabled={busy || !action}
-                        onClick={() => {
-                          close();
-                          void action?.();
-                        }}
-                      >
-                        <MenuLabel label={label} />
-                        {typeof detail === "string" && (
-                          <span className="menu-shortcut">{detail}</span>
-                        )}
-                      </button>
-                    ),
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-        </nav>
-      )}
-    </div>
+    <aside
+      ref={panelRef}
+      className={"workspace-panel " + className}
+      aria-label={t(name)}
+      onKeyDown={(event) => {
+        const key = event.key;
+        if (
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          !["ArrowDown", "ArrowUp", "Home", "End"].includes(key)
+        )
+          return;
+        const buttons = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            "button:enabled",
+          ),
+        );
+        if (!buttons.length) return;
+        event.preventDefault();
+        const index = buttons.indexOf(event.target as HTMLButtonElement);
+        const next =
+          key === "Home"
+            ? 0
+            : key === "End"
+              ? buttons.length - 1
+              : (index + (key === "ArrowUp" ? -1 : 1) + buttons.length) %
+                buttons.length;
+        buttons[next].focus();
+      }}
+    >
+      {children}
+    </aside>
   );
 }

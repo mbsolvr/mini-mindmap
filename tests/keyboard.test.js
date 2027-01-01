@@ -1,7 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adjacentNode, isPlainEnter, deletesImage } from "../src/keyboard.ts";
+import { adjacentNode, isPlainEnter, deletesImage, workspaceShortcut } from "../src/keyboard.ts";
 const tree = { key: "r", children: [{ key: "a", collapsed: true, children: [{ key: "hidden", children: [] }] }, { key: "b", children: [] }] };
+
+test("workspace shortcuts wrap and never interrupt IME or AltGr", () => {
+  const command = (key, options = {}) => workspaceShortcut({ key, ctrlKey: true, ...options }, 0, 4);
+  assert.equal(command("Tab", { shiftKey: true }), 3);
+  assert.equal(command("PageUp"), 3);
+  assert.equal(command("PageDown"), 1);
+  assert.equal(command("9"), 3);
+  assert.equal(command("1"), 0);
+  assert.equal(command("K", { ctrlKey: false, metaKey: true }), "k");
+  for (const options of [{ altKey: true }, { isComposing: true }, { keyCode: 229 }, { ctrlKey: false }, { shiftKey: true }])
+    assert.equal(command("w", options), undefined);
+});
 
 test("plain Enter excludes modifiers and IME composition", () => {
   assert.equal(isPlainEnter({ key: "Enter" }), true);
@@ -57,6 +69,23 @@ test("global shortcuts commit editing before save and preserve local rename undo
     handleEditorShortcut({ ...event, key: 'z', shiftKey: true }, commands);
     assert.deepEqual(calls, ['prevent', 'undo', 'prevent', 'redo']);
   } finally { Object.assign(globalThis, previous); }
+});
+
+test("find uses Ctrl or Command and leaves undo inside the search field", async () => {
+  const { handleEditorShortcut } = await import("../src/keyboard.ts");
+  const previous = globalThis.Element;
+  globalThis.Element = class { matches(selector) { return selector.includes(".find-bar input"); } };
+  try {
+    let opened = 0;
+    const commands = { find() { opened++; } };
+    const event = { key: "F", target: new Element(), ctrlKey: true, preventDefault() {} };
+    assert.equal(handleEditorShortcut(event, commands), true);
+    assert.equal(handleEditorShortcut({ ...event, ctrlKey: false, metaKey: true }, commands), true);
+    assert.equal(handleEditorShortcut({ ...event, altKey: true }, commands), false);
+    assert.equal(handleEditorShortcut({ ...event, shiftKey: true }, commands), false);
+    assert.equal(opened, 2);
+    assert.equal(handleEditorShortcut({ ...event, key: "z", preventDefault: assert.fail }, commands), true);
+  } finally { globalThis.Element = previous; }
 });
 
 test("navigation excludes hidden summary topics and their children in every direction", () => {

@@ -115,10 +115,6 @@
   font-size: 0.9em;
   line-height: 1.5;
 }
-.settings-row .autosave-switch:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 2px;
-}
 .settings-about h4 {
   margin: 32px 0 8px;
   font-size: 1.5em;
@@ -234,6 +230,7 @@
 }
 .close-tab-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
@@ -245,17 +242,19 @@
   background: var(--ui-surface);
   color: var(--ui-text);
 }
-.close-tab-actions .confirm-action {
+.close-tab-actions .confirm-action:not(.discard-action),
+.close-tab-actions .save-first {
   background: var(--ui-accent);
   border-color: var(--ui-accent);
-  color: #fff;
+  color: var(--ui-surface);
 }
-.close-tab-actions .confirm-action:hover {
+.close-tab-dialog:has(.save-first) {
+  width: min(540px, calc(100vw - 32px));
+}
+.close-tab-actions .confirm-action:not(.discard-action):hover,
+.close-tab-actions .save-first:hover {
   background: var(--ui-accent);
   filter: brightness(0.9);
-}
-main[data-theme="midnight"] .close-tab-actions .confirm-action {
-  color: #101720;
 }
 .close-tab-actions button:focus-visible {
   outline: 2px solid var(--ui-accent);

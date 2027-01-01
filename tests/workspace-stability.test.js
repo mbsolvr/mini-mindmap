@@ -197,6 +197,20 @@ test("history eviction bounds undo without corrupting retained snapshots", async
   assert.equal(ws.redoRef.current.length, 100);
 });
 
+test("switching tabs preserves both clean and unsaved states without adding history", async (t) => {
+  const h = await setup(t);
+  const { ws } = h.render();
+  ws.commit({ ...h.initial, active: 1 }, false);
+  assert.equal(ws.dirtyRef.current, false);
+  assert.equal(ws.historyRef.current.length, 0);
+  ws.changeTree(h.initial.tabs[1].tree.key, (node) => ({ ...node, text: "Revised" }));
+  ws.commit({ ...ws.workspaceRef.current, active: 0 }, false);
+  assert.equal(ws.dirtyRef.current, true);
+  assert.equal(ws.historyRef.current.length, 1);
+  ws.travel(ws.historyRef.current, ws.redoRef.current);
+  assert.equal(ws.dirtyRef.current, false);
+});
+
 test("a stale curve commit cannot enter another tab's history", async (t) => {
   const h = await setup(t);
   const { ws, relations } = h.render(),

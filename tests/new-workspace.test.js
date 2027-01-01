@@ -77,6 +77,21 @@ test('cancelling a new workspace preserves unsaved work, save association, histo
   assert.deepEqual(h.calls, []);
 });
 
+for (const result of ['failed', 'warning']) {
+  test(`save and continue never clears the workspace when saving returns ${result}`, async t => {
+    const h = await setup(t, { dirty: true, confirm: prompt => prompt.save(), invoke: () => {
+      if (result === 'failed') throw new Error('Disk full');
+      return { path: '/tmp/original.minimap', warning: 'Sync failed' };
+    } });
+    await h.hook.newWorkspace();
+    h.unchanged();
+    assert.equal(h.dirtyRef.current, true);
+    assert.equal(h.hook.pausedRef.current, true);
+    assert.deepEqual(h.calls, ['save_current']);
+    assert.deepEqual(h.errors, [result === 'failed' ? 'Error: Disk full' : 'Sync failed']);
+  });
+}
+
 test('new workspace commits pending editor text before deciding whether confirmation is required', async t => {
   const h = await setup(t, { confirm: () => false });
   class Editor extends HTMLElement {

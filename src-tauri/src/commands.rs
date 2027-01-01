@@ -60,6 +60,16 @@ pub(crate) async fn open_copy(app: tauri::AppHandle) -> Result<Option<OpenedFile
 }
 
 #[tauri::command]
+pub(crate) async fn open_recent(app: tauri::AppHandle, path: String) -> Result<OpenedFile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<crate::recent::RecentFiles>().check(&path)?;
+        prepare_open(path.into(), &app.state::<Store>())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub(crate) async fn import_xmind() -> Result<Option<OpenedFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = rfd::FileDialog::new()
@@ -119,9 +129,13 @@ fn accept_pending(store: &Store) -> Result<String, String> {
 
 #[tauri::command]
 pub(crate) async fn accept_open(app: tauri::AppHandle) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || accept_pending(&app.state::<Store>()))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = accept_pending(&app.state::<Store>())?;
+        crate::recent::remember(&app, &path);
+        Ok(path)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -153,16 +167,18 @@ pub(crate) async fn save_as(
         }
         let store = app.state::<Store>();
         let mut state = store.0.lock().map_err(|_| "File state is unavailable")?;
-        if is_source_file(&path, state.path.as_deref()) {
-            let warning = write_existing(&mut state, &contents)?;
-            return Ok(Some(SaveResult {
-                path: path.to_string_lossy().into_owned(),
-                warning,
-            }));
+        let warning = if is_source_file(&path, state.path.as_deref()) {
+            write_existing(&mut state, &contents)?
+        } else {
+            let warning = atomic_write(&path, &bytes)?;
+            state.saved = bytes;
+            state.path = Some(path.clone());
+            warning
+        };
+        drop(state);
+        if warning.is_none() {
+            crate::recent::remember(&app, &path.to_string_lossy());
         }
-        let warning = atomic_write(&path, &bytes)?;
-        state.saved = bytes;
-        state.path = Some(path.clone());
         Ok(Some(SaveResult {
             path: path.to_string_lossy().into_owned(),
             warning,

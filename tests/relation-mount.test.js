@@ -29,7 +29,7 @@ test("relation overlay mounts before the parent ref is attached", async () => {
     const { default: RelationLayer } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}#movement`);
     const ref = { current: null };
     assert.doesNotThrow(() => RelationLayer({ mapRef: ref, tree: { relations: [] }, zoom: 1 }));
-    ref.current = { getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
+    ref.current = { dataset: { zoom: "1" }, getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
     assert.equal(effects.length, 1);
     const cleanup = effects[0]();
     assert.deepEqual(paths, []);
@@ -78,12 +78,12 @@ test("relation paths follow moving endpoints until the animation ends", async ()
   globalThis.cancelAnimationFrame = () => {};
   try {
     const { default: RelationLayer } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
-    const map = { getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => cards, addEventListener() {}, removeEventListener() {} };
+    const map = { dataset: { zoom: "1" }, getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => cards, addEventListener() {}, removeEventListener() {} };
     RelationLayer({ mapRef: { current: map }, tree: { relations: [{ from: "a", to: "b" }] }, zoom: 1 });
     const cleanup = effects[0]();
     assert.match(relationCurve(paths[0].from, paths[0].to).d, /100,10$/);
-    x = 150; running = false; callback();
-    assert.match(relationCurve(paths[0].from, paths[0].to).d, /150,10$/);
+    x = 150; running = false; map.dataset.zoom = "2"; callback();
+    assert.match(relationCurve(paths[0].from, paths[0].to).d, /75,5$/);
     cleanup();
   } finally { globalThis.__mountTest = previous.mock; globalThis.ResizeObserver = previous.observer; globalThis.requestAnimationFrame = previous.raf; globalThis.cancelAnimationFrame = previous.cancel; }
 });

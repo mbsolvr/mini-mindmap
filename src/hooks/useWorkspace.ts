@@ -59,9 +59,7 @@ export function useWorkspace(
     const current = workspaceRef.current,
       saved = savedWorkspace.current;
     dirtyRef.current =
-      !savedRef.current ||
-      !sameSnapshot(current.tabs, saved.tabs) ||
-      (current.tabs.length > 1 && current.active !== saved.active);
+      !savedRef.current || !sameSnapshot(current.tabs, saved.tabs);
   }
   // Immutable workspace snapshots share unchanged data while bounding undo history.
   function pushSnapshot(stack: Workspace[], snapshot: Workspace) {
@@ -74,6 +72,12 @@ export function useWorkspace(
   }
   function commit(next: Workspace, record = true) {
     if (openingRef.current || next === workspaceRef.current) return false;
+    // Switching views alone never edits the document or needs to revalidate its maps.
+    if (!record && next.tabs === workspaceRef.current.tabs) {
+      workspaceRef.current = next;
+      setWorkspace(next);
+      return true;
+    }
     try {
       validateTabCount(next.tabs.length, workspaceRef.current.tabs.length);
       next.tabs.forEach((tab) => {

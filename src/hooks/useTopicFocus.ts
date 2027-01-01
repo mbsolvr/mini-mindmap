@@ -43,8 +43,8 @@ export function useTopicFocus({
           ? viewport.right - margin - bounds.right
           : 0;
     const dy =
-      bounds.top < viewport.top + margin
-        ? viewport.top + margin - bounds.top
+      bounds.top < viewport.top + 70
+        ? viewport.top + 70 - bounds.top
         : bounds.bottom > viewport.bottom - margin
           ? viewport.bottom - margin - bounds.bottom
           : 0;

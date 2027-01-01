@@ -5,10 +5,7 @@ interface Props {
   path: string;
   dirty: boolean;
   paused: boolean;
-  autoSave: boolean;
-  busy: boolean;
   zoom: number;
-  onToggleAutoSave: () => void;
   onFit: () => void;
   onZoom: (step: number) => void;
 }
@@ -17,10 +14,7 @@ export default function StatusBar({
   path,
   dirty,
   paused,
-  autoSave,
-  busy,
   zoom,
-  onToggleAutoSave,
   onFit,
   onZoom,
 }: Props) {
@@ -33,17 +27,6 @@ export default function StatusBar({
         }
         title={path ? `${t(status)} · ${path}` : t(status)}
       >
-        <button
-          type="button"
-          className={"autosave-switch" + (autoSave ? " on" : "")}
-          role="switch"
-          aria-label={t("Auto-save")}
-          aria-checked={autoSave}
-          disabled={busy}
-          onClick={onToggleAutoSave}
-        >
-          <span />
-        </button>
         <span className="status-text" role="status">
           {t(status)}
         </span>
@@ -72,17 +55,27 @@ export default function StatusBar({
         <button
           type="button"
           aria-label={t("Zoom Out")}
+          title={t("Zoom Out") + " (Ctrl+−)"}
           disabled={zoom <= 0.2}
           onClick={() => onZoom(-0.1)}
         >
           −
         </button>
-        <output aria-label={t("Current zoom")}>
-          {Math.round(zoom * 100)}%
-        </output>
+        <button
+          type="button"
+          className="zoom-reset"
+          aria-label={t("Reset Zoom")}
+          title={t("Reset Zoom") + " (100%)"}
+          onClick={() => onZoom(1 - zoom)}
+        >
+          <output aria-label={t("Current zoom")}>
+            {Math.round(zoom * 100)}%
+          </output>
+        </button>
         <button
           type="button"
           aria-label={t("Zoom In")}
+          title={t("Zoom In") + " (Ctrl++)"}
           disabled={zoom >= 2}
           onClick={() => onZoom(0.1)}
         >

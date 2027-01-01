@@ -68,6 +68,7 @@ export default function RelationLayer({
     let frame = 0;
     function update() {
       const origin = map.getBoundingClientRect();
+      const scale = Number(map.dataset.zoom);
       const cards = new Map(
         Array.from(
           map.querySelectorAll("[data-drop-key]") as NodeListOf<HTMLElement>,
@@ -77,10 +78,10 @@ export default function RelationLayer({
       function bounds(card: HTMLElement) {
         const r = card.getBoundingClientRect();
         return {
-          x: (r.left - origin.left) / zoom,
-          y: (r.top - origin.top) / zoom,
-          width: r.width / zoom,
-          height: r.height / zoom,
+          x: (r.left - origin.left) / scale,
+          y: (r.top - origin.top) / scale,
+          width: r.width / scale,
+          height: r.height / scale,
         };
       }
       setPaths(
@@ -130,7 +131,7 @@ export default function RelationLayer({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [mapRef, tree, zoom, floatingTopics]);
+  }, [mapRef, tree, floatingTopics]);
   if (!paths.length) return null;
   return (
     <svg className="relation-layer" aria-label={t("Connection")}>

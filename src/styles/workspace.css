@@ -59,32 +59,13 @@
   color: inherit;
   font: inherit;
   resize: vertical;
+  line-height: 1.5;
+}
+.outline-row:focus-within {
+  outline: 1px solid var(--ui-accent);
 }
 .outline-toggle {
   width: 25px;
-}
-.dropdown button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-.dropdown {
-  min-width: 145px;
-  width: max-content;
-}
-.dropdown button {
-  gap: 18px;
-}
-.menu-shortcut {
-  color: #999;
-  font-size: 10px;
-  white-space: nowrap;
-  margin-left: auto;
-}
-/* Compact navigation above the canvas and a persistent bottom workspace bar. */
-header nav {
-  border: 0;
 }
 .canvas {
   min-height: 0;
@@ -99,29 +80,10 @@ header nav {
   min-width: 0;
 }
 .save-status {
-  width: clamp(130px, 20vw, 205px);
-  flex: none;
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 7px;
   min-width: 0;
-  padding: 0 10px;
-  border-right: 1px solid #383838;
-  color: #a3aaa6;
-  font-size: 11px;
-}
-.status-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: #777;
-}
-.save-status.saved .status-dot {
-  background: #77998e;
-}
-.save-status.unsaved .status-dot {
-  background: #d0a55e;
 }
 .status-text {
   overflow: hidden;
@@ -131,48 +93,6 @@ header nav {
 .structure-panel {
   top: 44px;
   bottom: 42px;
-}
-.export-options summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 8px;
-  border-radius: 4px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.export-options summary::-webkit-details-marker {
-  display: none;
-}
-.export-options summary:after {
-  content: "▸";
-  color: #999;
-  margin-left: 18px;
-}
-.export-options[open] summary {
-  background: #343434;
-}
-.export-options summary:hover {
-  background: #343434;
-}
-.export-options {
-  position: relative;
-}
-.export-submenu {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  min-width: 76px;
-  width: max-content;
-  padding: 5px;
-  background: #282828;
-  border: 1px solid #454545;
-  border-radius: 6px;
-  box-shadow: 0 8px 22px #0006;
-}
-.dropdown .export-submenu button {
-  padding: 8px;
-  color: inherit;
 }
 .zoom-controls {
   flex: none;
@@ -210,89 +130,143 @@ header nav {
   color: var(--ui-text);
 }
 main {
+  color: var(--ui-text);
   font-size: var(--default-font-size, 14px);
 }
 .canvas .node {
   font-size: var(--content-font-size, 14px);
 }
 .top-bar {
-  height: calc(var(--tab-height, 22px) + 1px);
-  flex: 0 0 calc(var(--tab-height, 22px) + 1px);
+  flex: 0 0 calc(var(--tab-height) + 1px);
+  height: calc(var(--tab-height) + 1px);
+  min-height: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 5px;
+  padding: 0 10px;
   background: var(--ui-base);
   border-bottom: 1px solid var(--ui-border);
   position: relative;
   z-index: 10;
 }
-.app-menu-wrapper {
-  position: relative;
-  flex: none;
-}
-.app-menu-btn {
+.workspace-actions,
+.map-tools,
+.find-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: max(12px, calc(13px + var(--font-adjust)));
+}
+.workspace-actions {
+  margin-left: auto;
+  padding-left: 6px;
   color: var(--ui-muted);
 }
-.app-menu-btn:hover,
-.app-menu-btn[aria-expanded="true"] {
-  background: var(--ui-hover);
-  color: var(--ui-text);
-}
-.app-menu-list {
+.map-tools,
+.find-bar {
   position: absolute;
-  top: calc((var(--tab-height, 22px) - 22px) / 2 + 22px);
-  left: 0;
-  width: 130px;
-  height: auto;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  background: var(--ui-surface);
+  top: calc(var(--tab-height) + 17px);
+  align-self: center;
+  z-index: 6;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
   border: 1px solid var(--ui-border);
-  border-radius: 9px;
-  box-shadow: 0 12px 32px #0006;
-  z-index: 20;
-}
-.app-menu-list .menu > button {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  align-items: center;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 5px;
-  color: var(--ui-text);
-  font-size: max(9px, calc(12px + var(--font-adjust, 0px)));
-}
-.app-menu-list .menu > button:hover,
-.app-menu-list .menu > button[aria-expanded="true"] {
-  background: var(--ui-hover);
-}
-.app-menu-list .dropdown {
-  top: 0;
-  left: 100%;
-  min-width: 120px;
+  border-radius: 12px;
   background: var(--ui-surface);
-  color: var(--ui-text);
-  border-color: var(--ui-border);
-  box-shadow: 0 12px 32px #0006;
-  font-size: max(9px, calc(13px + var(--font-adjust, 0px)));
+  box-shadow:
+    0 2px 5px #1726530a,
+    0 6px 20px #1726530d;
 }
-.menu-arrow,
-.export-options summary:after {
+:is(.workspace-actions, .map-tools, .find-bar) > button {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  padding: 0 9px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+:is(.workspace-actions, .map-tools, .find-bar) > button .menu-icon {
+  color: inherit;
+  width: 17px;
+  height: 17px;
+}
+.top-bar .workspace-actions button {
+  height: min(calc(var(--tab-height) - 2px), 29px);
+  padding: 0 7px;
+}
+.top-bar .workspace-actions .save-trigger {
+  margin-left: -3px;
+  min-width: 24px;
+}
+@media (min-width: 781px) {
+  .top-bar .workspace-actions .quick-save {
+    padding-right: 0;
+    min-width: calc(4em + 30px);
+  }
+}
+.tool-divider {
+  height: 18px;
+  width: 1px;
+  background: var(--ui-border);
+  margin: 0 4px;
+}
+.find-bar {
+  padding-left: 13px;
   color: var(--ui-muted);
 }
-.menu-arrow {
-  font-size: 16px;
-  line-height: 1;
+.find-bar:focus-within {
+  border-color: var(--ui-accent);
+}
+.find-bar input {
+  width: min(36vw, 260px);
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ui-text);
+  padding: 0 6px;
+}
+.find-bar input::placeholder {
+  color: var(--ui-muted);
+}
+.find-bar output {
+  font-variant-numeric: tabular-nums;
+  padding: 0 9px;
+  border-right: 1px solid var(--ui-border);
+}
+.canvas-hints {
+  position: absolute;
+  bottom: calc(var(--status-height) + 22px);
+  align-self: center;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  font-size: max(11px, calc(12px + var(--font-adjust)));
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.canvas-hints kbd {
+  font: inherit;
+  margin-right: 6px;
+  border: 1px solid var(--ui-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--ui-surface);
+}
+@media (max-width: 780px) {
+  .canvas {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 940px) {
+  .map-tools > button span {
+    display: none;
+  }
 }
 .menu-label {
   display: inline-flex;
@@ -312,9 +286,259 @@ main {
 }
 .tabs-viewport {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   height: 100%;
+}
+.panel-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  height: min(calc(var(--tab-height) - 2px), 29px);
+  border-radius: 6px;
+  color: var(--ui-muted);
+  font-size: max(12px, calc(13px + var(--font-adjust)));
+  font-variant-numeric: tabular-nums;
+}
+.panel-toggle .menu-icon,
+.panel-heading .menu-icon {
+  color: inherit;
+  width: 16px;
+  height: 16px;
+}
+.panel-toggle[aria-expanded="true"],
+.panel-toggle:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.file-trigger {
+  max-width: min(19vw, 210px);
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.dropdown-trigger::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+  flex: none;
+}
+.file-trigger span,
+.workspace-panel :is(strong, b, small, .file-location),
+.tab-results button > span {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tab-menu.context {
+  position: fixed;
+  font-size: max(12px, calc(13px + var(--font-adjust)));
+  width: max-content;
+  min-width: 168px;
+}
+.tab-menu .context-actions button:last-child {
+  border-top: 1px solid var(--ui-border);
+  margin-top: 3px;
+}
+.workspace-panel {
+  position: absolute;
+  z-index: 9;
+  top: calc(var(--tab-height) + 9px);
+  max-height: calc(100vh - var(--tab-height) - var(--status-height) - 18px);
+  overflow: auto;
+  width: min(370px, calc(100vw - 24px));
+  font-size: max(12px, calc(13px + var(--font-adjust)));
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  box-shadow:
+    0 12px 36px #101d3924,
+    0 2px 5px #101d3912;
+}
+.workspace-panel :is(button, .panel-heading, .recent-entry) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  min-width: 0;
+}
+.workspace-panel button:focus-visible {
+  outline-offset: -2px;
+}
+.workspace-panel :is(.panel-heading, .recent-entry) {
+  padding: 2px 4px 2px 10px;
+}
+.workspace-panel :is(.panel-heading, .recent-entry) button {
+  padding: 7px;
+}
+.panel-heading {
+  color: var(--ui-accent);
+}
+.workspace-panel
+  :is(
+    .panel-heading strong,
+    .recent-entry button:first-child,
+    .recent-entry span,
+    .tab-results span:first-of-type
+  ) {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-panel :is(small, output, .file-location, .panel-empty) {
+  color: var(--ui-muted);
+  font-size: max(11px, calc(12px + var(--font-adjust)));
+  font-weight: 400;
+}
+.save-panel,
+.export-panel,
+.layout-panel {
+  width: min(256px, calc(100vw - 24px));
+  right: 12px;
+}
+.save-panel .settings-hint {
+  margin: 0 10px 8px;
+}
+.save-panel .menu-actions + .menu-actions {
+  border-top: 1px solid var(--ui-border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.layout-panel {
+  top: calc(100% + 6px);
+  right: 0;
+  max-height: calc(100vh - var(--tab-height) - var(--status-height) - 78px);
+}
+@media (max-height: 560px) {
+  .layout-panel .menu-actions button {
+    padding-block: 5px;
+  }
+}
+.workspace-panel h3 {
+  font-size: max(11px, calc(12px + var(--font-adjust)));
+  font-weight: 600;
+  color: var(--ui-muted);
+  margin: 0;
+  padding: 6px 10px;
+}
+.menu-actions + h3 {
+  margin-top: 5px;
+  border-top: 1px solid var(--ui-border);
+  padding-top: 10px;
+}
+.menu-actions button[aria-pressed="true"] {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.menu-actions button[aria-pressed="true"] .menu-icon {
+  color: inherit;
+}
+.menu-actions .menu-label {
+  white-space: normal;
+}
+.file-panel {
+  left: 12px;
+}
+.file-location {
+  padding: 0 10px 10px;
+  user-select: text;
+}
+.file-actions {
+  padding: 6px 0;
+  margin-bottom: 4px;
+  border-block: 1px solid var(--ui-border);
+}
+.menu-actions button,
+.add-from-list,
+.tab-results button {
+  width: 100%;
+  justify-content: space-between;
+}
+.panel-empty {
+  text-align: center;
+  padding: 18px 8px;
+}
+.workspace-panel .recent-entry {
+  padding-left: 2px;
+}
+.recent-entry button:disabled {
+  opacity: 1;
+  color: var(--ui-muted);
+}
+.recent-entry span small,
+.tab-results span small {
+  margin-top: 3px;
+}
+.tab-switcher {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+}
+.tab-switcher .panel-heading {
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  padding-bottom: 7px;
+}
+.tab-switcher input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  outline: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text);
+}
+.tab-switcher:focus-within {
+  border-color: var(--ui-accent);
+}
+.tab-results {
+  overflow: auto;
+  max-height: 46vh;
+  margin: 6px 0;
+}
+.tab-results button {
+  min-height: 36px;
+}
+.tab-results button > small {
+  min-width: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.tab-results i {
+  background: var(--ui-accent);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.tab-results .highlight {
+  background: var(--ui-hover);
+}
+.tab-results [aria-current="true"],
+.add-from-list {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.workspace-panel .add-from-list {
+  border-top: 1px solid var(--ui-border);
+  border-radius: 0;
+}
+@media (max-width: 780px) {
+  .file-trigger span,
+  .dropdown-trigger:not(.save-trigger)::after,
+  .workspace-actions .quick-save span,
+  .workspace-actions .export-trigger span {
+    display: none;
+  }
+  .top-bar {
+    padding-inline: 5px;
+    gap: 2px;
+  }
 }
 .top-bar .tabs {
   height: 100%;
@@ -335,7 +559,7 @@ main {
   width: max-content;
   min-width: 100%;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 3px;
 }
 .tabs-scrollbar {
   position: absolute;
@@ -373,8 +597,8 @@ main {
 .top-bar .tab {
   position: relative;
   height: 100%;
-  min-width: 90px;
-  max-width: 160px;
+  min-width: 108px;
+  max-width: 192px;
   flex: none;
   gap: 2px;
   border: 0;
@@ -414,8 +638,9 @@ main {
   gap: 7px;
   flex: 1;
   min-width: 0;
-  padding: 4px 7px;
-  font-size: 12px;
+  justify-content: center;
+  padding: 2px 23px;
+  font-size: max(9px, calc(13px + var(--font-adjust)));
   color: inherit;
 }
 .top-bar .tab .tab-open:hover {
@@ -423,11 +648,6 @@ main {
 }
 .top-bar .tab .tab-open:focus {
   outline: none;
-}
-.top-bar .tab .tab-open {
-  justify-content: center;
-  padding: 3px 23px;
-  font-size: max(9px, calc(11px + var(--font-adjust, 0px)));
 }
 .top-bar .tab .tab-rename {
   flex: 1;
@@ -438,7 +658,7 @@ main {
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: max(9px, calc(11px + var(--font-adjust, 0px)));
+  font-size: max(9px, calc(13px + var(--font-adjust)));
   text-align: center;
   outline: none;
 }
@@ -453,12 +673,14 @@ main {
 }
 .tab-dirty {
   position: absolute;
-  right: 23px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--ui-muted);
-  font-size: 12px;
-  line-height: 1;
+  background: var(--ui-accent);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  font-size: 0;
   pointer-events: none;
 }
 .top-bar .tab:has(.tab-open:focus-visible) {
@@ -496,8 +718,8 @@ main {
 .top-bar .new-tab {
   align-self: center;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: min(var(--tab-height), 28px);
   padding: 0;
   border-radius: 4px;
   color: var(--ui-muted);
@@ -511,20 +733,32 @@ main {
   border-color: var(--ui-border);
 }
 .bottom-bar .zoom-controls button {
-  width: 19px;
-  height: 19px;
-  line-height: 19px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: min(calc(var(--status-height) - 2px), 26px);
+  line-height: 1;
+}
+.bottom-bar .zoom-controls .zoom-reset {
+  width: auto;
+  padding: 0 5px;
+  color: var(--ui-text);
 }
 .save-status {
-  width: clamp(165px, 24vw, 235px);
-  gap: 9px;
   border: 0;
   color: var(--ui-muted);
   padding: 0 12px;
-  font-size: max(9px, calc(11px + var(--font-adjust, 0px)));
+  font-size: max(10px, calc(12px + var(--font-adjust)));
 }
 .status-text {
   flex: 1;
+}
+.autosave-control {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
 }
 .autosave-switch {
   width: 26px;
@@ -560,8 +794,7 @@ main {
   font-size: max(9px, calc(12px + var(--font-adjust, 0px)));
 }
 .context,
-.structure-panel,
-.export-submenu {
+.structure-panel {
   background: var(--ui-surface);
   border-color: var(--ui-border);
   color: var(--ui-text);
@@ -660,9 +893,17 @@ main {
   color: var(--ui-text);
 }
 .structure-panel {
-  top: 42px;
-  bottom: 36px;
-  border-radius: 9px;
+  top: calc(var(--tab-height) + 14px);
+  bottom: calc(var(--status-height) + 14px);
+  border-radius: 12px;
+  width: min(340px, 48vw);
+}
+.structure-heading {
+  border-bottom: 1px solid var(--ui-border);
+}
+.structure-heading button,
+.outline-row button {
+  border-radius: 5px;
 }
 .outline-row.active {
   background: #30394c;

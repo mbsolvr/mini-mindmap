@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject, SetStateAction } from "react";
 import type { MapContent } from "../types.ts";
 import { selectionBox, intersects } from "../selection.ts";
@@ -94,6 +94,16 @@ export function useCanvas({
   const [panning, setPanning] = useState(false);
   const [marquee, setMarquee] = useState<Bounds | null>(null);
 
+  // Keep the original map width as the anchor when resizing a window or growing a branch.
+  const initialWidths = useRef(new WeakMap<object, number>());
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const width = initialWidths.current.get(viewKey) ?? map.offsetWidth;
+    initialWidths.current.set(viewKey, width);
+    map.style.marginLeft = `max(0px, 50% - ${width / 2}px)`;
+  }, [viewKey]);
+
   function cancelPan() {
     panRef.current = null;
     setPanning(false);
@@ -137,7 +147,7 @@ export function useCanvas({
       Math.min(
         1.5,
         (canvas.clientWidth - 80) / (bounds.width / zoom),
-        (canvas.clientHeight - 80) / (bounds.height / zoom),
+        (canvas.clientHeight - 140) / (bounds.height / zoom),
       ),
     );
     setZoom(next);

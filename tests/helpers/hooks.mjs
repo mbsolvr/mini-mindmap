@@ -39,6 +39,7 @@ export function hookRuntime() {
       }
     },
   };
+  hooks.useLayoutEffect = hooks.useEffect;
   return {
     hooks,
     render(callback, effects = true) {

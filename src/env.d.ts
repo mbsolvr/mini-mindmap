@@ -5,6 +5,9 @@ interface SaveResult {
 }
 interface TauriResults {
   open_copy: { name: string; contents: string } | null;
+  recent_files: string[];
+  forget_recent: string[];
+  open_recent: { name: string; contents: string };
   import_xmind: { name: string; contents: string } | null;
   open_launched:
     { Ok: { name: string; contents: string } } | { Err: string } | null;

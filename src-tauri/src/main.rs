@@ -4,6 +4,7 @@ mod commands;
 mod desktop;
 mod instance;
 mod launch;
+mod recent;
 mod recovery;
 mod storage;
 #[cfg(test)]
@@ -39,6 +40,12 @@ fn main() {
         .setup(|app| {
             let lock = instance::instance_lock(app.handle()).map_err(std::io::Error::other)?;
             app.manage(lock);
+            app.manage(
+                app.path()
+                    .app_local_data_dir()
+                    .map(|dir| recent::RecentFiles::load(&dir))
+                    .unwrap_or_default(),
+            );
             Ok(())
         })
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -48,6 +55,9 @@ fn main() {
             desktop::copy_png,
             desktop::open_link,
             commands::open_copy,
+            commands::open_recent,
+            recent::recent_files,
+            recent::forget_recent,
             commands::import_xmind,
             commands::open_launched,
             commands::accept_open,

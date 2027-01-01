@@ -17,7 +17,6 @@ interface Props {
   mapRef: React.RefObject<HTMLElement | null>;
   tree: MindNode;
   floatingTopics?: FloatingTopic[];
-  zoom: number;
   node: React.ComponentProps<typeof MindNodeView>;
   focus: string | null;
   setFocus: (key: string | null) => void;
@@ -28,7 +27,6 @@ export default function SummaryLayer({
   mapRef,
   tree,
   floatingTopics,
-  zoom,
   node,
   focus,
   setFocus,
@@ -63,6 +61,7 @@ export default function SummaryLayer({
     function update() {
       if (!map) return;
       const origin = map.getBoundingClientRect();
+      const zoom = Number(map.dataset.zoom);
       const root = map
         .querySelector<HTMLElement>(":scope > .node-row > .root-node")
         ?.getBoundingClientRect();
@@ -217,7 +216,7 @@ export default function SummaryLayer({
       map.removeEventListener("floatingmove", schedule);
       cancelAnimationFrame(frame);
     };
-  }, [mapRef, tree, floatingTopics, zoom, positions]);
+  }, [mapRef, tree, floatingTopics, positions]);
   useEffect(() => {
     if (positions.length)
       mapRef.current?.dispatchEvent(new Event("floatingmove"));

@@ -10,7 +10,7 @@ async function loadComponentModule(name) {
   const source = await readFile(file, "utf8");
   const compiled = await transform(source, { loader: "tsx", format: "esm" });
   const code = (compiled.code.includes("import React") ? compiled.code : `import React from "react";\n${compiled.code}`).replaceAll('from "react"', `from "${import.meta.resolve("react")}"`).replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;').replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = ({ label }) => React.createElement("span", null, label);').replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`).replaceAll('"../textStyle.ts"', `"${new URL("../src/textStyle.ts", import.meta.url).href}"`).replaceAll('"../summaries.ts"', `"${new URL("../src/summaries.ts", import.meta.url).href}"`).replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`);
-  return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  return import(`data:text/javascript;base64,${Buffer.from(code.replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)).toString("base64")}`);
 }
 async function loadComponent(name) { return (await loadComponentModule(name)).default; }
 
@@ -39,7 +39,10 @@ test("double-clicking only empty tab-strip space adds a tab", async () => {
   const source = await readFile(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
   const compiled = await transform(source, { loader: "tsx", format: "esm" });
   const code = compiled.code.replace(/import \{([^}]+)\} from "react";/, 'const React = globalThis.__tabTest.React; const {$1} = globalThis.__tabTest;').replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;')
-    .replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`);
+    .replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`)
+    .replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)
+    .replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`)
+    .replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = () => null;');
   globalThis.__tabTest = {
     React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
     useRef: () => ({ current: null }), useState: value => [value, () => {}], useEffect() {}, useLayoutEffect() {}
@@ -56,35 +59,43 @@ test("double-clicking only empty tab-strip space adds a tab", async () => {
   } finally { delete globalThis.__tabTest; }
 });
 
-test("application menu renders actionable nested export choices", async () => {
-  const AppMenu = await loadComponent("AppMenu");
-  const sections = [["File", [["Export", null, [["MD", () => {}], ["SVG", () => {}], ["PNG", () => {}]]]]]];
-  const html = renderToStaticMarkup(React.createElement(AppMenu, { open: true, setOpen() {}, menu: "File", setMenu() {}, sections, busy: false }));
-  assert.match(html, /menu-arrow/);
-  assert.doesNotMatch(html, /Alt\+F|menu-shortcut/);
-  assert.match(html, /export-submenu/);
-  assert.match(html, />MD<\/span>/);
-  assert.match(html, />SVG<\/span>/);
-  assert.match(html, />PNG<\/span>/);
+test("export choices show their file type without nested menus", async () => {
+  const { default: AppMenu, MenuActions } = await loadComponentModule("AppMenu");
+  const actions = React.createElement(MenuActions, {
+    items: [["Markdown", () => {}, ".md"], ["SVG", () => {}, ".svg"], ["PNG", () => {}, ".png"]],
+    busy: true,
+  });
+  const html = renderToStaticMarkup(React.createElement(AppMenu, { name: "Export", className: "export-panel" }, actions));
+  assert.doesNotMatch(html, /<details|export-submenu/);
+  assert.match(html, /aria-label="Export"/);
+  assert.match(html, /<small>\.md<\/small>/);
+  assert.match(html, /aria-label="SVG"/);
+  assert.match(html, /aria-label="PNG"/);
+  assert.equal(html.match(/disabled=""/g).length, 3);
 });
 
-test("menu supports a direct open action, edit shortcuts and layout choices", async () => {
-  const AppMenu = await loadComponent("AppMenu");
-  const sections = [["Open…", () => {}], ["Edit", [["Undo", () => {}, "Ctrl+Z"]]], ["Structure", [["Layout", null, [["✓ Mind map", () => {}], ["Logic Chart (Right)", () => {}]]]]]];
-  const render = menu => renderToStaticMarkup(React.createElement(AppMenu, { open: true, setOpen() {}, menu, setMenu() {}, sections, busy: false }));
-  assert.match(render("Edit"), /Open…<\/span>/);
-  assert.match(render("Edit"), /class="menu-icon"/);
-  assert.match(render("Edit"), /Ctrl\+Z/);
-  assert.match(render("Structure"), /✓ Mind map/);
-  assert.match(render("Structure"), /Logic Chart \(Right\)/);
+test("menu closes before starting a file command and shows the shortcut", async () => {
+  const { MenuActions } = await loadComponentModule("AppMenu");
+  const calls = [];
+  const props = { items: [["Open…", () => calls.push("open"), "Ctrl+O"]], onClose: () => calls.push("close") };
+  const actions = MenuActions(props);
+  const html = renderToStaticMarkup(actions);
+  assert.match(html, /Open…<\/span>/);
+  assert.match(html, /class="menu-icon"/);
+  assert.match(html, /Ctrl\+O/);
+  actions.props.children[0].props.onClick();
+  assert.deepEqual(calls, ["close", "open"]);
 });
 
-test("selected layouts retain their icons", async () => {
-  const AppMenu = await loadComponent("AppMenu");
-  const render = (name, items) => renderToStaticMarkup(React.createElement(AppMenu, { open: true, setOpen() {}, menu: name, setMenu() {}, sections: [[name, items]], busy: false }));
-  const layout = render("Structure", [["Layout", null, [["Mind map", () => {}, true]]]]);
-  assert.match(layout, /class="menu-icon"[^>]*>[\s\S]*?Mind map/);
-  assert.match(layout, /Mind map<\/span><\/span><span class="menu-check"[^>]*>✓/);
+test("the selected layout has an icon, pressed state and check mark", async () => {
+  const { MenuActions } = await loadComponentModule("AppMenu");
+  const html = renderToStaticMarkup(React.createElement(MenuActions, {
+    items: [["Mind map", () => {}, true], ["Org Chart", () => {}, false]],
+  }));
+  assert.match(html, /aria-label="Mind map" aria-pressed="true"/);
+  assert.match(html, /aria-label="Org Chart" aria-pressed="false"/);
+  assert.match(html, /class="menu-icon"[^>]*>[\s\S]*?Mind map/);
+  assert.match(html, /Mind map<\/span><\/span><span class="menu-check"[^>]*>✓/);
 });
 
 test("workspace creation and XMind exchange have distinct decorative menu icons", async () => {

@@ -239,7 +239,7 @@ export default function FloatingLayer({
           x={note.x}
           y={note.y}
           zoom={zoom}
-          className="floating-note"
+          className={"floating-note" + (node.selected === note.key ? " selected" : "")}
           noteKey={note.key}
           onSelect={onNoteFocus}
           onMenu={(x, y) => onNoteMenu(note.key, x, y)}

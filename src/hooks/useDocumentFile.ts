@@ -123,6 +123,14 @@ export function useDocumentFile({
     if (busyRef.current || composingRef.current) return;
     working(true);
     setError("");
+    try {
+      await writeSnapshot(choose);
+    } finally {
+      working(false);
+      setEpoch((value) => value + 1);
+    }
+  }
+  async function writeSnapshot(choose: boolean) {
     // Save this snapshot; edits made while the file is being written must remain dirty.
     const snapshot = workspaceRef.current;
     try {
@@ -132,14 +140,14 @@ export function useDocumentFile({
         choose || !pathRef.current
           ? await invoke("save_as", { contents: archive })
           : await invoke("save_current", { contents: archive });
-      if (!result) return;
+      if (!result) return false;
       pathRef.current = result.path;
       setPath(result.path);
       if (result.warning) {
         pausedRef.current = true;
         setError(result.warning);
         setStatus("Save durability unconfirmed · Auto-save paused");
-        return;
+        return false;
       }
       savedRef.current = true;
       markTabsSaved(snapshot);
@@ -148,17 +156,32 @@ export function useDocumentFile({
       setStatus(
         dirtyRef.current ? "Waiting to save further changes" : "Saved to file",
       );
+      return !dirtyRef.current;
     } catch (cause) {
       pausedRef.current = true;
       setError(String(cause));
       setStatus("Auto-save paused");
-    } finally {
-      working(false);
-      setEpoch((value) => value + 1);
+      return false;
     }
   }
-  async function openFile(launched: boolean): Promise<boolean> {
+  function appendMaps(imported: Workspace) {
+    const previous = workspaceRef.current;
+    validateTabCount(previous.tabs.length + imported.tabs.length);
+    const next = {
+      ...previous,
+      tabs: [...previous.tabs, ...imported.tabs],
+      active: previous.tabs.length + imported.active,
+    };
+    checkWorkspaceBudget(next.tabs);
+    recordHistory(previous);
+    workspaceRef.current = next;
+  }
+  async function openFile(
+    mode: "launch" | "open" | "import",
+    recent?: string,
+  ): Promise<boolean> {
     if (busyRef.current || composingRef.current) return false;
+    const launched = mode === "launch";
     working(true);
     if (!launched) setError("");
     let received = false;
@@ -177,23 +200,31 @@ export function useDocumentFile({
           return true;
         }
         file = result.Ok;
-      } else file = await invoke("open_copy");
+      } else
+        file = recent
+          ? await invoke("open_recent", { path: recent })
+          : await invoke("open_copy");
       if (!file) return false;
       received = true;
       if (launched) {
         commitEditor();
         openingRef.current = true;
       }
-      const data = parseDocument(await readArchive(file.contents));
-      const ws = workspaceRef.current;
-      if (data.type === "workspace") {
+      const data = workspaceFromDocument(
+        parseDocument(await readArchive(file.contents)),
+      );
+      if (mode === "import") {
+        appendMaps(data);
+      } else {
         if (
           dirtyRef.current &&
           !(await confirm({
             title: "Open workspace?",
             message:
-              "Opening a workspace replaces the current tabs. Unsaved changes will be lost. Continue?",
-            action: "Open workspace",
+              "The current tabs will close. Save your changes before continuing?",
+            action: "Discard and open",
+            detail: file.name,
+            save: () => writeSnapshot(false),
           }))
         )
           return true;
@@ -205,38 +236,12 @@ export function useDocumentFile({
         markTabsSaved(data);
         historyRef.current = [];
         redoRef.current = [];
-      } else {
-        const blank =
-          ws.tabs.length === 1 &&
-          !dirtyRef.current &&
-          !pathRef.current &&
-          !ws.tabs[0].tree.children.length &&
-          !ws.tabs[0].tree.image;
-        // Only an unused blank tab adopts the opened file; other imports keep the current file association.
-        const imported = workspaceFromDocument(data).tabs[0];
-        const next = blank
-          ? { ...ws, tabs: [imported], active: 0 }
-          : { ...ws, tabs: [...ws.tabs, imported], active: ws.tabs.length };
-        validateTabCount(next.tabs.length);
-        checkWorkspaceBudget(next.tabs);
-        if (blank) {
-          const openedPath = await invoke("accept_open");
-          pathRef.current = openedPath;
-          setPath(openedPath);
-          savedRef.current = true;
-          markTabsSaved(next);
-        }
-        workspaceRef.current = next;
-        if (blank) {
-          historyRef.current = [];
-          redoRef.current = [];
-        } else recordHistory(ws);
+        pausedRef.current = false;
       }
-      pausedRef.current = false;
       updateDirty();
       setWorkspace(workspaceRef.current);
       onOpened(workspaceRef.current.tabs[workspaceRef.current.active].tree.key);
-      setStatus(pathRef.current ? "Map imported" : "File opened");
+      setStatus(mode === "import" ? "Map imported" : "File opened");
     } catch (cause) {
       setError(String(cause));
     } finally {
@@ -246,8 +251,11 @@ export function useDocumentFile({
     }
     return received;
   }
-  async function openCopy() {
-    await openFile(false);
+  async function openCopy(recent?: string) {
+    await openFile("open", recent);
+  }
+  async function importMaps() {
+    await openFile("import");
   }
   async function newWorkspace(title = "Central Topic") {
     if (busyRef.current || composingRef.current) return;
@@ -261,8 +269,9 @@ export function useDocumentFile({
         !(await confirm({
           title: "New workspace?",
           message:
-            "Creating a new workspace closes all current tabs and discards unsaved changes. Continue?",
+            "The current tabs will close. Save your changes before continuing?",
           action: "Discard and create",
+          save: () => writeSnapshot(false),
         }))
       )
         return;
@@ -303,16 +312,8 @@ export function useDocumentFile({
       const file = await invoke("import_xmind");
       if (!file) return;
       const { workspace: imported, limited } = await readXmind(file.contents);
-      const previous = workspaceRef.current;
-      validateTabCount(previous.tabs.length + imported.tabs.length);
-      const next = {
-        ...previous,
-        tabs: [...previous.tabs, ...imported.tabs],
-        active: previous.tabs.length + imported.active,
-      };
-      checkWorkspaceBudget(next.tabs);
-      recordHistory(previous);
-      workspaceRef.current = next;
+      appendMaps(imported);
+      const next = workspaceRef.current;
       updateDirty();
       setWorkspace(next);
       onOpened(next.tabs[next.active].tree.key);
@@ -367,7 +368,7 @@ export function useDocumentFile({
       return;
     checkedLaunch.current = launchSignal;
     void (async () => {
-      while (await openFile(true)) {
+      while (await openFile("launch")) {
         // Drain requests received before the listener was ready.
       }
     })();
@@ -469,6 +470,7 @@ export function useDocumentFile({
     toggleAutoSave,
     save,
     openCopy,
+    importMaps,
     newWorkspace,
     importXmind,
   };

@@ -6,6 +6,8 @@ import { makeSvg, pngBase64 } from "../export.ts";
 import { toMarkdown } from "../markdown.ts";
 import { invoke } from "../tauri.ts";
 import { createXmind } from "../xmind.ts";
+import { createArchive } from "../archive.ts";
+import { serializeWorkspace } from "../model.ts";
 
 interface Options {
   workspaceRef: RefObject<Workspace>;
@@ -117,14 +119,24 @@ export function useExports({
       setEpoch((value) => value + 1);
     }
   }
-  async function exportXmind() {
+  async function exportArchive(index?: number) {
     if (busyRef.current || composingRef.current) return;
     working(true);
     setError("");
     try {
       const editor = document.activeElement;
       if (editor instanceof HTMLElement) flushSync(() => editor.blur());
-      const { contents, limited } = await createXmind(workspaceRef.current);
+      const ws = workspaceRef.current;
+      if (index !== undefined) {
+        if (!ws.tabs[index]) return;
+        const data = await createArchive(
+          serializeWorkspace({ ...ws, tabs: [ws.tabs[index]], active: 0 }),
+        );
+        if (await invoke("export_file", { format: "minimap", data }))
+          setStatus("Tab exported");
+        return;
+      }
+      const { contents, limited } = await createXmind(ws);
       if (await invoke("export_file", { format: "xmind", data: contents })) {
         setStatus("XMind exported");
         if (limited)
@@ -133,7 +145,11 @@ export function useExports({
           );
       }
     } catch (cause) {
-      setError(`XMind export failed: ${String(cause)}`);
+      setError(
+        index === undefined
+          ? `XMind export failed: ${String(cause)}`
+          : String(cause),
+      );
     } finally {
       working(false);
       setEpoch((value) => value + 1);
@@ -144,5 +160,12 @@ export function useExports({
     window.addEventListener("afterprint", clear);
     return () => window.removeEventListener("afterprint", clear);
   }, []);
-  return { printDocument, exportImage, exportMarkdown, exportPdf, exportXmind };
+  return {
+    printDocument,
+    exportImage,
+    exportMarkdown,
+    exportPdf,
+    exportXmind: () => exportArchive(),
+    exportTab: (index: number) => exportArchive(index),
+  };
 }

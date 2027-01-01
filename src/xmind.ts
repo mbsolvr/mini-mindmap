@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { makeKey, parseDocument } from "./model.ts";
 import {
   MAX_IMAGE_BYTES,
@@ -407,6 +406,7 @@ export async function createXmind(
   if (text.length > MAX_ARCHIVE_BYTES) throw new Error(TOO_LARGE);
   const checked = parseDocument(text) as Workspace;
   validateTabCount(checked.tabs.length);
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip(),
     images = new Map<string, string>();
   let limited = false;

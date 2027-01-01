@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT, languageOptions, type LanguagePreference } from "../i18n.ts";
 import { templates } from "../templates.ts";
-import { SettingsIcon } from "./AppMenu.tsx";
+import { AutoSaveSwitch, MenuIcon } from "./AppMenu.tsx";
 import appInfo from "../../src-tauri/tauri.conf.json" with { type: "json" };
 
 export type DisplaySettings = {
@@ -13,8 +13,8 @@ export type DisplaySettings = {
 export const defaultDisplaySettings: DisplaySettings = {
   systemFontSize: 14,
   contentFontSize: 14,
-  tabHeight: 22,
-  statusHeight: 20,
+  tabHeight: 38,
+  statusHeight: 30,
 };
 export const displayRanges = {
   systemFontSize: [10, 18],
@@ -158,7 +158,7 @@ export default function SettingsDialog({
     >
       <div className="settings-header">
         <h2 id="settings-title" tabIndex={-1}>
-          <SettingsIcon />
+          <MenuIcon name="Settings" />
           {t("Settings")}
         </h2>
         <button type="button" aria-label={t("Close")} onClick={onClose}>
@@ -193,17 +193,7 @@ export default function SettingsDialog({
                 onChange={(value) => onLanguage(value as LanguagePreference)}
               />
               <div className="settings-row">
-                <span>{t("Auto-save workspace")}</span>
-                <button
-                  type="button"
-                  className={"autosave-switch" + (autoSave ? " on" : "")}
-                  role="switch"
-                  aria-label={t("Auto-save workspace")}
-                  aria-checked={autoSave}
-                  onClick={onAutoSave}
-                >
-                  <span />
-                </button>
+                <AutoSaveSwitch enabled={autoSave} onToggle={onAutoSave} />
               </div>
               <p className="settings-hint">
                 {t("Choose a save location first to enable automatic saving.")}

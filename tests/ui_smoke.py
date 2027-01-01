@@ -28,13 +28,22 @@ BRIDGE = """(() => {
   window.__TAURI__ = {
     core: { invoke: async (command, args = {}) => {
       if (command === 'save_as' || command === 'save_current') {
+        state.saveCommand = command;
+        if (command === 'save_as' && state.cancelSave) return null;
         state.saved = args.contents;
         return {path: '/tmp/mini-mindmap-test.minimap', warning: null};
       }
       if (command === 'open_copy') return state.saved && { name: 'test.minimap', contents: state.saved };
+      if (command === 'recent_files') return state.recent || [];
+      if (command === 'forget_recent') return state.recent = args.path ? state.recent.filter(p => p !== args.path) : [];
+      if (command === 'open_recent') {
+        if (!state.recent?.includes(args.path) || !state.saved) throw new Error('Choose the file again using Open');
+        state.pendingPath = args.path;
+        return {name: args.path.split('/').pop(), contents: state.saved};
+      }
       if (command === 'import_xmind') return state.xmind || null;
       if (command === 'open_launched') return state.launches.shift() || null;
-      if (command === 'accept_open') return '/tmp/mini-mindmap-test.minimap';
+      if (command === 'accept_open') { const path = state.pendingPath; state.pendingPath = null; return path || '/tmp/mini-mindmap-test.minimap'; }
       if (command === 'export_file') { state.exports.push(args); return true; }
       if (command === 'copy_png') { state.clipboard = args.data; return; }
       if (command === 'open_link' || command === 'clear_target') return null;
@@ -94,8 +103,9 @@ def contrast_ratio(foreground, background):
 def run():
     driver = os.environ.get("CHROMEDRIVER_BIN") or shutil.which("chromedriver")
     chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
-    vite = ROOT / "node_modules/.bin/vite"
-    if not driver or not chrome or not vite.exists():
+    node = shutil.which("node")
+    vite = ROOT / "node_modules/vite/bin/vite.js"
+    if not driver or not chrome or not node or not vite.exists():
         raise RuntimeError("Install Chromium, matching ChromeDriver, and project npm dependencies first")
     with tempfile.TemporaryDirectory(prefix="mini-mindmap-ui-") as tmp:
         app_port, driver_port = free_port(), free_port()
@@ -105,13 +115,13 @@ def run():
         processes = []
         session = None
         try:
-            processes.append(subprocess.Popen([str(vite), "--host", "127.0.0.1", "--port", str(app_port), "--strictPort"], cwd=ROOT, stdout=log, stderr=log))
+            processes.append(subprocess.Popen([node, str(vite), "--host", "127.0.0.1", "--port", str(app_port), "--strictPort"], cwd=ROOT, stdout=log, stderr=log))
             processes.append(subprocess.Popen([driver, f"--port={driver_port}", "--allowed-ips=127.0.0.1"], stdout=log, stderr=log))
             base = f"http://127.0.0.1:{driver_port}"
             wait_for(lambda: request(base + "/status"), "ChromeDriver")
             wait_for(lambda: urllib.request.urlopen(f"http://127.0.0.1:{app_port}", timeout=1).status == 200, "test server")
             options = {"binary": chrome, "args": ["--headless=new", "--disable-dev-shm-usage", "--window-size=1280,900", f"--user-data-dir={tmp}/profile"]}
-            if os.geteuid() == 0:
+            if hasattr(os, "geteuid") and os.geteuid() == 0:
                 options["args"].append("--no-sandbox")
             created = request(base + "/session", {"capabilities": {"alwaysMatch": {"browserName": "chrome", "goog:chromeOptions": options}}})
             session = created["sessionId"]
@@ -147,6 +157,9 @@ def run():
             def press_key(value):
                 request(api + '/actions', {"actions": [{"type": "key", "id": "keyboard", "actions": [
                     {"type": "keyDown", "value": value}, {"type": "keyUp", "value": value}]}]})
+
+            def motion(value):
+                request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": [{"name": "prefers-reduced-motion", "value": value}]}})
 
             def values():
                 return script("return Array.from(document.querySelectorAll('.node-text textarea'), el => el.value)")
@@ -188,7 +201,8 @@ def run():
             click('.close-tab-actions .confirm-action')
             wait_for(lambda: script("return window.__miniTest.destroyed"), 'close completes')
             assert script("const d=JSON.parse(sessionStorage.getItem('recovery')); return d.tree.tabTitle") == 'Uncommitted title'
-            script("sessionStorage.removeItem('recovery')")
+            # The simulated window stays alive until refresh, including its pending draft timer.
+            script("window.addEventListener('pagehide', () => sessionStorage.removeItem('recovery'), {once:true})")
             request(api + '/refresh', {})
             wait_for(lambda: values(), 'fresh map canvas')
             script("document.querySelector('.canvas').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:innerWidth-2, clientY:innerHeight-2}))")
@@ -201,14 +215,30 @@ def run():
             click('.canvas-context button:nth-child(4)')
             wait_for(lambda: script("return !!document.querySelector('.structure-panel')"), 'outline from canvas menu')
             click('.structure-panel button[aria-label="Close"]')
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}})
-            click('[aria-label="Menu"]')
-            assert script("return getComputedStyle(document.querySelector('.app-menu-list')).animationName") == 'none'
-            click('[aria-label="Menu"]')
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": []}})
-            click('[aria-label="Menu"]')
-            assert script("return getComputedStyle(document.querySelector('.app-menu-list')).animationName") == 'none'
-            click('[aria-label="Menu"]')
+            motion("reduce")
+            click('.file-trigger')
+            assert script("return getComputedStyle(document.querySelector('.file-panel')).animationName") == 'none'
+            motion("no-preference")
+            click('.export-trigger')
+            assert script("return getComputedStyle(document.querySelector('.export-panel')).animationName") == 'none'
+            assert script("return document.querySelectorAll('.workspace-panel').length === 1 && !document.querySelector('.file-panel')")
+            assert script("return [...document.querySelectorAll('.export-panel h3')].map(h=>h.textContent)") == ['Current tab','All tabs']
+            press_key('\ue015')
+            assert script("return document.activeElement.getAttribute('aria-label')") == 'SVG'
+            click('.save-trigger')
+            assert script("return !document.querySelector('.export-panel,.bottom-bar [role=switch]') && document.activeElement.matches('.save-panel [role=switch][aria-checked=true]')")
+            assert script("return !!document.querySelector('.save-panel .settings-hint') && !__miniTest.saved")
+            press_key('\ue015')
+            assert script("return document.activeElement.getAttribute('aria-label')") == 'Save As…'
+            press_key('\ue00c')
+            assert not script("return !!document.querySelector('.workspace-panel')")
+            script("window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',altKey:true,bubbles:true,cancelable:true}))")
+            wait_for(lambda: script("return document.activeElement.matches('.file-actions button')"), 'file keyboard shortcut')
+            press_key('\ue00c')
+            click('.layout-trigger')
+            assert script("return document.activeElement.matches('.layout-options button[aria-pressed=true]')")
+            click('.layout-trigger')
+            assert not script("return !!document.querySelector('.workspace-panel')")
             editor = ".root-node textarea"
             click('.root-node')
             assert script("return document.activeElement?.matches('.root-node') && !document.activeElement.matches('textarea')")
@@ -251,9 +281,9 @@ def run():
             keys(editor, "\ue004")
             wait_for(lambda: len(values()) == 2, "new child")
             assert script("return getComputedStyle(document.querySelector('.children')).animationName") == 'branch-reveal'
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}})
+            motion("reduce")
             assert script("return getComputedStyle(document.querySelector('.children')).animationName") == 'none'
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": []}})
+            motion("no-preference")
             keys(".node.selected textarea", "Alpha")
             assert script("""const e=document.activeElement; e.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
               const key=new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}); e.dispatchEvent(key);
@@ -409,10 +439,7 @@ def run():
             assert script("""const card=document.querySelector('.summary-node > .node-row > .node'); card.focus();
               const event=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}); card.dispatchEvent(event); return event.defaultPrevented;""")
             assert values() == before, 'Enter on the summary card must not add a sibling'
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(4) > button')
-            assert script("return [...document.querySelectorAll('.dropdown button')].find(el=>el.textContent.includes('Add Sibling Topic')).disabled")
-            click('[aria-label="Menu"]')
+            assert script("return document.querySelector('.map-tools [aria-label=\"Add Sibling Topic\"]').disabled")
             point = script("const r=document.querySelector('.summary-node > .node-row > .node').getBoundingClientRect(); return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2),50,window.innerHeight-80]")
             drag_points(point)
             assert values() == before and script("return !!document.querySelector('.summary-bracket') && !document.querySelector('.floating-topic')"), 'dragging a summary title must preserve its summary'
@@ -463,7 +490,7 @@ def run():
             request(api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": [
                 {"type": "pointerMove", "duration": 0, "x": 20, "y": 80}]}]})
             wait_for(lambda: script("return document.querySelector('.summary-node .node').getAnimations().every(a=>a.playState!=='running')"), 'summary preview clears')
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}})
+            motion("reduce")
             script("document.querySelector('.summary-delete').focus()")
             press_key('\ue004')
             request(api + '/actions', {"actions": [{"type": "key", "id": "keyboard", "actions": [
@@ -472,7 +499,7 @@ def run():
             assert script("return document.activeElement===document.querySelector('.summary-delete') && document.activeElement.matches(':focus-visible')")
             assert script("const s=getComputedStyle(document.querySelector('.summary-node .node')); return [s.outlineColor,s.animationName]") == ['rgb(211, 76, 67)', 'none']
             script("document.querySelector('.summary-delete').blur()")
-            request(api + '/goog/cdp/execute', {"cmd": "Emulation.setEmulatedMedia", "params": {"features": []}})
+            motion("no-preference")
             track_node_motion()
             points = script("""const a=[...document.querySelectorAll('.node')].find(el=>el.querySelector('textarea')?.value==='Alpha').getBoundingClientRect();
               return [Math.round(a.x+a.width/2),Math.round(a.y+a.height*0.25),50,window.innerHeight-80];""")
@@ -735,17 +762,20 @@ def run():
             click(".close-tab-actions .confirm-action")
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 1, "closed tab")
 
-            click('[aria-label="Menu"]')
-            click(".app-menu-list .menu:last-child > button")
+            click('.settings-trigger')
             wait_for(lambda: script("return document.querySelector('.settings-dialog')?.open"), 'settings dialog')
             assert script("return document.activeElement === document.querySelector('#settings-title')")
             assert script("return document.querySelector('.settings-nav [aria-current=page]').dataset.section") == 'General'
             assert script("return document.querySelector('[role=switch]')?.getAttribute('aria-checked')") == 'true'
             click('[aria-label="Auto-save workspace"]')
             assert script("return localStorage.getItem('mini-mindmap-auto-save')") == 'false'
-            assert script("return document.querySelector('.bottom-bar .autosave-switch').getAttribute('aria-checked')") == 'false'
-            click('[aria-label="Auto-save workspace"]')
-            assert script("return document.querySelector('.bottom-bar .autosave-switch').getAttribute('aria-checked')") == 'true'
+            click('.settings-actions button:last-child')
+            click('.save-trigger')
+            assert script("return document.querySelector('.save-panel [role=switch]').ariaChecked") == 'false'
+            click('.save-panel [role=switch]')
+            assert script("return localStorage.getItem('mini-mindmap-auto-save')") == 'true'
+            click('.settings-trigger')
+            assert script("return document.querySelector('.settings-row [role=switch]').ariaChecked") == 'true'
             click('.settings-nav [data-section="About"]')
             app_info = json.loads((ROOT / 'src-tauri/tauri.conf.json').read_text())
             assert script("return document.querySelector('.settings-about h4').textContent") == app_info['productName']
@@ -773,12 +803,12 @@ def run():
             assert script("return getComputedStyle(document.querySelector('.canvas')).backgroundColor") == 'rgb(13, 16, 28)'
             assert script("const s=getComputedStyle(document.querySelector('.root-node')); return [s.backgroundColor,s.color,s.borderTopColor]") == ['rgb(46, 36, 48)', 'rgb(233, 220, 194)', 'rgb(185, 165, 106)']
             assert script("return getComputedStyle(document.querySelector('.node-row.depth-1 > .node')).color") == 'rgb(228, 247, 246)'
-            assert script("return getComputedStyle(document.querySelector('.autosave-switch.on span')).backgroundColor") == 'rgb(11, 12, 22)'
             assert script("return getComputedStyle(document.querySelector('.children')).animationName") == 'branch-reveal'
             assert script("return (document.querySelector('.branch-layer path')?.getAttribute('d')?.match(/Q/g)||[]).length") == 2
             assert script("return getComputedStyle(document.querySelector('.branch'), '::before').display") == 'none'
             assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), svg=new DOMParser().parseFromString(makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg,'image/svg+xml'); done([svg.querySelector('svg > rect').getAttribute('fill'), svg.querySelector('svg > g').getAttribute('stroke'), [...svg.querySelectorAll('svg > g > path')].filter(p=>p.getAttribute('d').includes('Q')).length, [...svg.querySelectorAll('rect')].some(r=>r.getAttribute('fill')==='rgb(46, 36, 48)' && r.getAttribute('stroke')==='rgb(185, 165, 106)')]);});", "args": []}) == ['rgb(13, 16, 28)', '#55ccd6', 2, True]
             click('.settings-nav [data-section="General"]')
+            assert script("return getComputedStyle(document.querySelector('.autosave-switch.on span')).backgroundColor") == 'rgb(11, 12, 22)'
             click('.settings-choice summary[aria-label="Language"]')
             click('.settings-choice[open] .settings-options button:nth-child(3)')
             wait_for(lambda: script("return document.documentElement.lang") == "zh-CN", "Chinese language")
@@ -806,7 +836,7 @@ def run():
             keys('input[data-setting="tabHeight"]', '\ue014\ue014')
             keys('input[data-setting="statusHeight"]', '\ue014\ue014')
             wait_for(lambda: script("return JSON.parse(localStorage.getItem('mini-mindmap-display') || '{}').systemFontSize") == 16, 'saved display settings')
-            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '25px', 24, 22]
+            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '25px', 40, 32]
             click('.settings-actions button:last-child')
 
             tab_width = script("return document.querySelector('.tab.active').getBoundingClientRect().width")
@@ -879,17 +909,20 @@ def run():
             wait_for(lambda: script("return !!document.querySelector('.tab.active .tab-dirty')"), 'edited tab indicator')
             wait_for(lambda: saved_root() == "Updated 中文", "automatic save")
             wait_for(lambda: script("return !document.querySelector('.tab-dirty')"), 'autosaved tab indicator cleared')
+            assert script("return document.querySelector('.quick-save').textContent") == 'Saved'
+            click('.save-trigger')
+            assert not script("return !!document.querySelector('.save-panel .settings-hint')")
+            click('.save-panel [aria-label="Save As…"]')
+            wait_for(lambda: script("return __miniTest.saveCommand === 'save_as' && !document.querySelector('.save-panel,.quick-save:disabled')"), 'save a copy from save options')
             keys(editor, "\ue009z\ue000")
             wait_for(lambda: values()[0] != "Updated 中文", "undo after save")
             wait_for(lambda: saved_root() == values()[0], "automatic save after undo")
-            for index, selector in [(5, '.floating-topic'), (6, '.floating-note')]:
-                click('[aria-label="Menu"]')
-                click('.app-menu-list .menu:nth-child(4) > button')
-                click(f'.app-menu-list .menu:nth-child(4) .dropdown > button:nth-child({index})')
-                wait_for(lambda: script("return !!document.querySelector(arguments[0])", selector), 'insert floating element from Edit menu')
+            for label, selector in [('Add independent topic', '.floating-topic'), ('Add floating note', '.floating-note')]:
+                click(f'.map-tools [aria-label="{label}"]')
+                wait_for(lambda: script("return !!document.querySelector(arguments[0])", selector), 'insert floating element from toolbar')
                 assert script("const c=document.querySelector('.canvas').getBoundingClientRect(), r=document.querySelector(arguments[0]).getBoundingClientRect(); return r.left >= c.left && r.top >= c.top && r.right <= c.right && r.bottom <= c.bottom", selector)
                 keys(f'{selector} textarea', '\ue009z\ue000')
-                wait_for(lambda: not script("return !!document.querySelector(arguments[0])", selector), 'undo menu insertion')
+                wait_for(lambda: not script("return !!document.querySelector(arguments[0])", selector), 'undo toolbar insertion')
             script("document.querySelector('.canvas').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:40, clientY:140}))")
             click('.canvas-context button:first-child')
             keys('.floating-topic textarea', '\ue009a\ue000Free Topic\ue004')
@@ -935,10 +968,7 @@ def run():
             note_menu()
             click('.context-size select option[value="18"]')
             wait_for(lambda: script("const s=getComputedStyle(document.querySelector('.floating-note textarea')); return s.fontSize === '18px' && Number(s.fontWeight) >= 700 && s.textDecorationLine.includes('underline')"), 'note formatting')
-            click('[aria-label="Menu"]')
-            click('.structure-control > button')
-            wait_for(lambda: script("return [...document.querySelectorAll('.app-menu-list .dropdown button')].some(b => b.textContent.trim() === 'Outline')"), 'outline menu item')
-            script("[...document.querySelectorAll('.app-menu-list .dropdown button')].find(b => b.textContent.trim() === 'Outline').click()")
+            click('.workspace-actions [aria-label="Outline"]')
             wait_for(lambda: script("return !!document.querySelector('.structure-panel')"), 'outline')
             assert script("""const root=document.querySelector('.outline-list > ul > li > ul');
               return [...root.children].some(li => li.querySelector(':scope > .outline-row textarea')?.value === 'Free Topic') &&
@@ -1023,11 +1053,9 @@ def run():
                 assert saved_map['floatingTopics'][0]['tree']['children'][0]['text'] == 'Free Child'
                 assert saved_map['floatingNotes'][0]['text'] == 'Floating note text'
                 assert saved_map['floatingNotes'][0]['textStyle'] == {'color': '#c45850', 'bold': True, 'underline': True, 'size': 18}
-            for index, format_name in [(1, 'md'), (2, 'svg')]:
-                click('[aria-label="Menu"]')
-                click('.app-menu-list .menu:nth-child(3) > button')
-                click('.dropdown details summary')
-                click(f'.export-submenu button:nth-child({index})')
+            for format_name, label in [('md', 'Markdown'), ('svg', 'SVG')]:
+                click('.export-trigger')
+                click(f'.export-panel [aria-label="{label}"]')
                 wait_for(lambda: script("return window.__miniTest.exports.some(item => item.format === arguments[0])", format_name), f'{format_name} export')
                 data = script("return window.__miniTest.exports.find(item => item.format === arguments[0]).data", format_name)
                 assert all(text in data for text in ['Free Topic', 'Free Child', 'Floating note text'])
@@ -1035,15 +1063,13 @@ def run():
                     assert '<u>**Floating note text**</u>' in data
                 else:
                     assert 'font-weight="700"' in data and 'text-decoration="underline"' in data
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            click('.dropdown details summary')
-            click('.export-submenu button:nth-child(3)')
+            click('.export-trigger')
+            click('.export-panel [aria-label="PNG"]')
             wait_for(lambda: script("return window.__miniTest.exports.some(item => item.format === 'png')"), 'PNG export')
             png = base64.b64decode(script("return window.__miniTest.exports.find(item => item.format === 'png').data"))
             assert png.startswith(b'\x89PNG\r\n\x1a\n')
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(2) > button')
+            click('.file-trigger')
+            click('.file-actions > button:nth-child(5)')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 2, 'reopened floating map')
             assert script("return document.querySelector('.floating-topic > .node-row > .node textarea').value") == 'Free Topic'
             assert sorted(script("return [...document.querySelectorAll('.floating-topic textarea')].map(el => el.value)")) == ['Free Child', 'Free Topic']
@@ -1063,10 +1089,8 @@ def run():
             long_text = '\n'.join('Line %03d ' % i + 'x' * 100 + ' TAIL-%03d' % i for i in range(120)) + '\nFINAL-PAGE-MARKER'
             script("const el = document.querySelector('.node.selected textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, arguments[0]); el.dispatchEvent(new Event('input', {bubbles:true}));", long_text)
             wait_for(lambda: any('FINAL-PAGE-MARKER' in value for value in values()), 'long topic')
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            click('.dropdown details summary')
-            click('.export-submenu button:last-child')
+            click('.export-trigger')
+            click('.export-panel [aria-label="PDF"]')
             wait_for(lambda: script("return !!window.__miniTest.printed"), 'PDF print request')
             assert script("return document.querySelectorAll('.print-section').length") == 4
             assert script("return !!document.querySelector('.print-single-column .print-level')")
@@ -1080,9 +1104,12 @@ def run():
                 info = subprocess.check_output(['pdfinfo', str(pdf_path)], text=True)
                 assert int(next(line.split(':', 1)[1].strip() for line in info.splitlines() if line.startswith('Pages:'))) > 1
             # Keep the exit test dirty even if a slow CI runner takes longer than auto-save's debounce.
-            if script("return document.querySelector('.autosave-switch').getAttribute('aria-checked')") == 'true':
-                click('.autosave-switch')
+            click('.save-trigger')
+            if script("return document.querySelector('.save-panel [role=switch]').ariaChecked") == 'true':
+                click('.save-panel [role=switch]')
+            press_key('\ue00c')
             keys(editor, "\ue009a\ue000Unsaved exit")
+            assert script("return document.querySelector('.quick-save').textContent") == 'Save'
             assert script("let prevented = false; window.__miniTest.close({preventDefault: () => prevented = true}); return prevented")
             wait_for(lambda: script("return document.querySelector('#confirm-title')?.textContent") == 'Quit Mini Mindmap?', 'exit confirmation')
             click('.close-tab-actions button')
@@ -1108,7 +1135,7 @@ def run():
             assert script("return !!document.querySelector('.tab.active .tab-dirty')")
             wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '25px', 'restored display settings')
             assert script("return getComputedStyle(document.querySelector('main')).fontSize") == '16px'
-            assert script("return [document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == [24, 22]
+            assert script("return [document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == [40, 32]
             script("localStorage.setItem('mini-mindmap-display', JSON.stringify({systemFontSize: 17, contentFontSize: 17, tabHeight: 25, statusHeight: 23}))")
             request(api + '/refresh', {})
             wait_for(lambda: script("return document.querySelector('#confirm-title')?.textContent") == 'Recover unsaved work?', 'recovery prompt after restart')
@@ -1135,7 +1162,7 @@ def run():
                     const s=getComputedStyle(b); return [layout,s.width,s.height,s.marginTop,s.marginRight,s.marginBottom,s.marginLeft,getComputedStyle(b,'::before').display];});
                   map.className=original; return result;""")
             expanded = collapse_metrics()
-            assert all(item[1:3] == ['7px', '7px'] for item in expanded), expanded
+            assert all(item[1:3] == ['14px', '14px'] for item in expanded), expanded
             assert [item[3:7] for item in expanded] == [['0px','0px','0px','3px'], ['0px','3px','0px','0px'], ['3px','0px','0px','0px'], ['0px','3px','0px','0px'], ['0px','0px','0px','3px']], expanded
             click('.root-node + .collapse')
             wait_for(lambda: script("return document.querySelector('.root-node + .collapse')?.getAttribute('aria-expanded')") == 'false', 'collapsed topic control')
@@ -1160,10 +1187,8 @@ def run():
             keys('.node-row.depth-2 textarea', '\ue008\ue007\ue000Second line')
             wait_for(lambda: script("return document.querySelector('.node-row.depth-2').style.getPropertyValue('--connector-offset')") != original_offset, 'multiline connector realignment')
             svg_count = script("return window.__miniTest.exports.filter(item => item.format === 'svg').length")
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            click('.dropdown details summary')
-            click('.export-submenu button:nth-child(2)')
+            click('.export-trigger')
+            click('.export-panel [aria-label="SVG"]')
             wait_for(lambda: script("return window.__miniTest.exports.filter(item => item.format === 'svg').length") > svg_count, 'updated SVG export')
             gap_error = script("""const source=document.querySelector('.node-row.depth-2 > .node'), input=source.querySelector('textarea');
               const measure=source.querySelector('.node-text-measure'), range=document.createRange(); range.selectNodeContents(measure);
@@ -1180,8 +1205,7 @@ def run():
                 ('ko', '한국어', '설정', '저장하지 않은 작업을 복구할까요?', '파일', 'Noto Sans CJK KR'),
             ]:
                 contents = values()
-                click('.app-menu-btn')
-                click('.app-menu-list .menu:last-child > button')
+                click('.settings-trigger')
                 click('.settings-choice summary')
                 script("[...document.querySelectorAll('.settings-choice[open] .settings-options button')].find(button=>button.textContent.trim()===arguments[0]).click()", native_name)
                 wait_for(lambda: script("return document.documentElement.lang") == language, f'{language} interface')
@@ -1195,11 +1219,12 @@ def run():
                     wait_for(lambda: script("return document.querySelector('main').dataset.theme") == theme, f'{language} {theme} theme')
                     assert script("return [...document.querySelectorAll('.settings-dialog button,.settings-dialog summary')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} settings overflow'
                 click('.settings-actions button:last-child')
-                click('.app-menu-btn')
-                assert file_label in script("return document.querySelector('.app-menu-list').textContent")
-                click('.app-menu-list .menu:nth-child(4) > button')
-                assert script("return [...document.querySelectorAll('.dropdown button')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} edit menu overflow'
-                script("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
+                for trigger in ['.file-trigger', '.save-trigger', '.export-trigger', '.layout-trigger']:
+                    click(trigger)
+                    assert script("return document.querySelectorAll('.workspace-panel').length===1 && [...document.querySelectorAll('.menu-actions button')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} menu overflow'
+                    if trigger == '.file-trigger':
+                        assert file_label in script("return document.querySelector('.file-panel').getAttribute('aria-label')")
+                    press_key('\ue00c')
                 assert values() == contents, 'changing UI language translated document content'
                 wait_for(lambda: script("const raw=sessionStorage.getItem('recovery'); if(!raw) return false; const doc=JSON.parse(raw), root=doc.tree || doc.tabs[doc.active].tree, texts=[]; const walk=node=>{texts.push(node.text); node.children.forEach(walk);}; walk(root); return root.template==='midnight' && JSON.stringify(texts)===JSON.stringify(arguments[0])", contents), 'complete localized recovery snapshot')
                 request(api + '/refresh', {})
@@ -1253,15 +1278,10 @@ def run():
                 assert script("const b=[...document.querySelectorAll('.context-actions button')].find(el=>el.textContent.includes('Add summary')); return b.disabled && getComputedStyle(b).opacity==='0.45'"), choice
                 script("[...document.querySelectorAll('.context-actions button')].find(el=>el.textContent.includes('Add summary')).click()")
                 assert script("return document.querySelectorAll('.summary-group').length") == 2, choice
-                click('[aria-label="Menu"]')
-                click('.app-menu-list .menu:nth-child(4) > button')
-                assert script("const b=[...document.querySelectorAll('.dropdown button')].find(el=>el.textContent.includes('Add summary')); return !!b && b.disabled && getComputedStyle(b).opacity==='0.45'"), choice
-                click('[aria-label="Menu"]')
+                press_key('\ue00c')
+                assert script("const b=document.querySelector('.map-tools [aria-label=\"Add summary\"]'); return b.disabled && getComputedStyle(b).opacity==='0.45'"), choice
             select_topics(['d', 'e'])
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(4) > button')
-            assert script("const b=[...document.querySelectorAll('.dropdown button')].find(el=>el.textContent.includes('Add summary')); return !!b && !b.disabled")
-            click('[aria-label="Menu"]')
+            assert not script("return document.querySelector('.map-tools [aria-label=\"Add summary\"]').disabled")
             create_summary(['d', 'e'])
 
             collision = {'format': 'mini-mindmap', 'version': 2, 'type': 'map', 'tree': {
@@ -1387,8 +1407,7 @@ def run():
                   origin=map.getBoundingClientRect(), z=Number(map.dataset.zoom), values=map.querySelector('.branch-layer path').getAttribute('d').split('M')[1].match(/-?(?:\\d*\\.)?\\d+/g).map(Number);
                   return Math.abs(origin.left+values.at(-2)*z-left.right)<2 && Math.abs(origin.top+values.at(-1)*z-left.top-left.height/2)<2;"""), 'curve stays attached when zooming')
             geometry = script("return [...document.querySelectorAll('.node')].map(n=>{const s=getComputedStyle(n); return [s.padding,s.borderTopWidth,s.borderBottomWidth,s.borderRadius,s.fontSize,s.fontWeight,n.offsetWidth,n.offsetHeight]})")
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:last-child > button')
+            click('.settings-trigger')
             click('.settings-nav [data-section="Appearance"]')
             click('.settings-choice summary[aria-label="Theme"]')
             click('.settings-choice[open] .settings-options button:nth-child(2)')
@@ -1420,10 +1439,9 @@ def run():
             click('.root-node + .collapse')
             wait_for(lambda: script("return (document.querySelector('.branch-layer path')?.getAttribute('d')?.match(/Q/g)||[]).length") == 6, 'expanded branches restore their curves')
             for index, layout, curves in [(2, 'logic', 6), (3, 'reverse', 6), (4, 'org', 6), (5, 'fishbone', 3), (6, 'reverse-fishbone', 3), (1, 'mindmap', 6)]:
-                click('[aria-label="Menu"]')
-                click('.structure-control > button')
-                click('.structure-control details summary')
-                click(f'.structure-control .export-submenu button:nth-child({index})')
+                click('.layout-trigger')
+                assert script("return document.querySelectorAll('.layout-options [aria-pressed=true]').length") == 1
+                click(f'.layout-options button:nth-child({index})')
                 wait_for(lambda: script("return document.querySelector('.map').classList.contains(arguments[0])", 'layout-'+layout), f'{layout} layout')
                 wait_for(lambda: script("return (document.querySelector('.branch-layer path')?.getAttribute('d')?.match(/Q/g)||[]).length") == curves, f'{layout} branch curves')
                 assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), svg=new DOMParser().parseFromString(makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg,'image/svg+xml'); done([...svg.querySelectorAll('svg > g > path')].filter(p=>p.getAttribute('d').includes('Q')).length);});", "args": []}) == curves
@@ -1486,10 +1504,9 @@ def run():
             click('[role=alert] button')
             xmind_tab_count = script("return document.querySelectorAll('.tab').length")
             xmind_original_title = script("return window.__miniTest.title")
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            script("[...document.querySelectorAll('.dropdown > button')].find(b=>b.textContent.trim()==='Export XMind…').click()")
-            wait_for(lambda: script("return window.__miniTest.exports.some(item=>item.format==='xmind')"), 'XMind export from File menu')
+            click('.export-trigger')
+            click('.export-panel [aria-label="XMind"]')
+            wait_for(lambda: script("return window.__miniTest.exports.some(item=>item.format==='xmind')"), 'XMind workspace export')
             xmind_data = script("return window.__miniTest.exports.find(item=>item.format==='xmind').data")
             with zipfile.ZipFile(BytesIO(base64.b64decode(xmind_data))) as archive:
                 xmind_sheets = json.loads(archive.read('content.json'))
@@ -1497,9 +1514,8 @@ def run():
                 assert 'metadata.json' in archive.namelist() and 'manifest.json' in archive.namelist()
                 assert xmind_sheets[1]['rootTopic']['title'] == 'Second tab'
             script("window.__miniTest.xmind={name:'roundtrip.xmind',contents:arguments[0]}", xmind_data)
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            script("[...document.querySelectorAll('.dropdown > button')].find(b=>b.textContent.trim()==='Import XMind…').click()")
+            click('.file-trigger')
+            click('.file-actions [aria-label="Import XMind…"]')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == xmind_tab_count * 2, 'XMind sheets appended')
             assert script("return window.__miniTest.title") == xmind_original_title
             assert script("return document.querySelector('.root-node textarea').value") == 'Second tab'
@@ -1521,9 +1537,8 @@ def run():
                 archive.writestr('attachments/pixel.png', base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg=='))
             legacy_data = base64.b64encode(legacy_buffer.getvalue()).decode()
             script("window.__miniTest.xmind={name:'legacy.xmind',contents:arguments[0]}", legacy_data)
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:nth-child(3) > button')
-            script("[...document.querySelectorAll('.dropdown > button')].find(b=>b.textContent.trim()==='Import XMind…').click()")
+            click('.file-trigger')
+            click('.file-actions [aria-label="Import XMind…"]')
             wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == '旧版 XML 🌱', 'XMind 8 XML import')
             assert script("return document.querySelectorAll('.summary-group').length") == 1
             assert script("return document.querySelector('.floating-topic textarea').value") == 'Independent XML'
@@ -1547,16 +1562,15 @@ def run():
             """, "args": []}) == 101, 'independent XML topic uses its own depth budget'
             before_new = values()
             before_new_tabs = script("return document.querySelectorAll('.tab').length")
-            click('[aria-label="Menu"]')
-            assert script("return document.querySelector('.app-menu-list .menu:first-child > button').textContent.trim()") == 'New workspace'
-            click('.app-menu-list .menu:first-child > button')
+            click('.file-trigger')
+            click('.file-actions [aria-label="New workspace"]')
             wait_for(lambda: script("return document.querySelector('#confirm-title')?.textContent") == 'New workspace?', 'confirm workspace discard')
             click('.close-tab-actions button:first-child')
             assert values() == before_new
             assert script("return document.querySelectorAll('.tab').length") == before_new_tabs
             assert script("return window.__miniTest.title") == xmind_original_title
-            click('[aria-label="Menu"]')
-            click('.app-menu-list .menu:first-child > button')
+            click('.file-trigger')
+            click('.file-actions [aria-label="New workspace"]')
             click('.close-tab-actions .confirm-action')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 1, 'new workspace replaces all tabs')
             assert values() == ['Central Topic']
@@ -1569,6 +1583,129 @@ def run():
             request(api + '/refresh', {})
             wait_for(lambda: values() == ['Central Topic'], 'new workspace stays blank after restart')
             assert not script("return !!document.querySelector('#confirm-title')")
+            def centered(selector):
+                return script("""const r=document.querySelector(arguments[0])?.getBoundingClientRect();
+                  const c=document.querySelector('.canvas').getBoundingClientRect();
+                  return !!r && Math.abs(r.x+r.width/2-c.x-c.width/2)<2 && Math.abs(r.y+r.height/2-c.y-c.height/2)<2""", selector)
+            assert centered('.root-node')
+            assert script("return document.querySelector('.map-tools [aria-label=\"Undo\"]').disabled")
+            fg, bg = script("return [getComputedStyle(document.querySelector('.map-tools button:enabled')).color, getComputedStyle(document.querySelector('.map-tools')).backgroundColor]")
+            assert contrast_ratio(fg, bg) >= 4.5
+            click('.map-tools [aria-label="Add Child Topic"]')
+            keys('.node.selected textarea', 'Target 中文\ue007')
+            click('.map-tools [aria-label="Add Sibling Topic"]')
+            keys('.node.selected textarea', 'Target two\ue007')
+            click('.root-node + .collapse')
+            assert values() == ['Central Topic']
+            click('.workspace-actions .quick-save')
+            wait_for(lambda: not script("return !!document.querySelector('.tab-dirty')"), 'quick save')
+            keys('.root-node textarea', '\ue009f\ue000')
+            wait_for(lambda: script("return document.activeElement.matches('.find-bar input')"), 'Ctrl+F from editor')
+            keys('.find-bar input', 'target')
+            assert script("return document.querySelector('.find-bar output').textContent") == '2'
+            assert not script("return !!document.querySelector('.tab-dirty')"), 'typing a query must not expand or edit'
+            script("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))")
+            assert values() == ['Central Topic']
+            press_key('\ue007')
+            wait_for(lambda: centered('.depth-1 > .node.selected'), 'locate hidden match')
+            assert script("return document.querySelector('.node.selected textarea').value") == 'Target 中文'
+            keys('.find-bar input', '\ue008\ue007\ue000')
+            wait_for(lambda: script("return document.querySelector('.node.selected textarea').value") == 'Target two', 'reverse find wraps')
+            click('.find-bar [aria-label="Next match"]')
+            assert script("return document.querySelector('.find-bar output').textContent") == '1 / 2'
+            press_key('\ue00c')
+            assert script("return document.activeElement.matches('.node.selected') && !document.querySelector('.find-bar')")
+            click('.map-tools [aria-label="Undo"]')
+            assert values() == ['Central Topic'], 'one undo restores the collapsed branch'
+            click('.map-tools [aria-label="Redo"]')
+            assert len(values()) == 3
+            click('.map-tools [aria-label="Add floating note"]')
+            keys('.floating-note textarea', 'Target note')
+            click('.workspace-actions [aria-label="Find in map"]')
+            keys('.find-bar input', 'note\ue007')
+            wait_for(lambda: centered('.floating-note.selected'), 'find a floating note')
+            click('.find-bar [aria-label="Close"]')
+            script("""window.redraws=0;
+              window.branchObserver=new MutationObserver(records=>window.redraws+=records.length);
+              branchObserver.observe(document.querySelector('.branch-layer path'),{attributes:true,attributeFilter:['d']})""")
+            keys('.floating-note textarea', ' updated')
+            click('[aria-label="Zoom In"]')
+            click('.zoom-reset')
+            assert script("return document.querySelector('.map').dataset.zoom") == '1'
+            assert request(api + '/execute/async', {"script": """const done=arguments[arguments.length-1];
+              requestAnimationFrame(()=>requestAnimationFrame(()=>{branchObserver.disconnect(); done(redraws)}))""", "args": []}) == 0, 'note text and zoom should reuse branch geometry'
+            def shortcut(key, **options):
+                return script("""const event=new KeyboardEvent('keydown',{key:arguments[0],ctrlKey:true,bubbles:true,cancelable:true,...arguments[1]});
+                  document.activeElement.dispatchEvent(event);return event.defaultPrevented""", key, options)
+
+            def tab_action(index):
+                script("document.querySelector('.tab.active .tab-open').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:200}))")
+                click(f'.tab-menu button:nth-child({index})')
+
+            assert not shortcut('t', isComposing=True)
+            assert shortcut('t')
+            wait_for(lambda: script("return document.activeElement.matches('.root-node textarea')"), 'new tab ready for typing')
+            assert values() == ['Central Topic 2']
+            keys('.root-node textarea', '\ue009a\ue000Travel 旅行\ue007')
+            tab_action(2)
+            assert script("return document.querySelector('.tab.active .tab-open').textContent") == 'Travel 旅行 · Copy'
+            tab_action(1)
+            keys('.tab-rename', '\ue009a\ue000Summer\ue007')
+            keys('.root-node textarea', '\ue009a\ue000Mountain\ue007')
+            assert shortcut('k')
+            keys('.tab-switcher input', '旅行\ue007')
+            wait_for(lambda: values() == ['Travel 旅行'], 'search and select original tab')
+            assert shortcut('Tab')
+            assert values() == ['Mountain']
+            tab_action(4)
+            assert script("return document.querySelector('.tab:nth-child(2)').classList.contains('active')")
+            tab_action(3)
+            wait_for(lambda: script("return window.__miniTest.exports.some(item=>item.format==='minimap')"), 'export a single tab')
+            exported = script("return window.__miniTest.exports.find(item=>item.format==='minimap').data")
+            with zipfile.ZipFile(BytesIO(base64.b64decode(exported))) as archive:
+                manifest = json.loads(archive.read('manifest.json'))
+                assert len(manifest['maps']) == 1
+                assert json.loads(archive.read(manifest['maps'][0]))['tree']['text'] == 'Mountain'
+            assert shortcut('w')
+            click('.close-tab-actions .confirm-action')
+            assert shortcut('z')
+            wait_for(lambda: values() == ['Mountain'], 'undo tab closure')
+            click('.quick-save')
+            wait_for(lambda: not script("return !!document.querySelector('.tab-dirty')"), 'saved all tabs')
+            assert shortcut('Tab', shiftKey=True)
+            assert shortcut('n')
+            wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 1, 'view change alone leaves file clean')
+            script("window.__miniTest.recent=['/notes/Spring.minimap','/notes/Winter.minimap']")
+            click('.file-trigger')
+            click('.recent-entry button:last-child')
+            assert script("return window.__miniTest.recent") == ['/notes/Winter.minimap']
+            click('.recent-entry button:first-child')
+            wait_for(lambda: script("return document.querySelector('.file-trigger span').textContent") == 'Winter', 'reopen recent workspace')
+            assert script("return document.querySelectorAll('.tab').length") == 3
+            click('.file-trigger')
+            click('.clear-recent')
+            assert script("return window.__miniTest.recent") == []
+            click('.file-actions button:nth-child(5)')
+            wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 6, 'append a whole workspace')
+            assert script("return document.querySelector('.file-trigger span').textContent") == 'Winter'
+            assert shortcut('z')
+            assert script("return document.querySelectorAll('.tab').length") == 3
+            assert shortcut('n')
+            wait_for(lambda: values() == ['Central Topic'], 'new blank workspace')
+            keys('.root-node textarea', '\ue009a\ue000Keep this\ue007')
+            script('window.__miniTest.cancelSave = true')
+            assert shortcut('o')
+            click('.save-first')
+            wait_for(lambda: not script("return !!document.querySelector('dialog')"), 'save cancelled')
+            assert values() == ['Keep this']
+            assert script("return !!document.querySelector('.tab-dirty')")
+            script('window.__miniTest.cancelSave = false')
+            assert shortcut('n')
+            click('.save-first')
+            wait_for(lambda: values() == ['Central Topic'], 'save and create')
+            assert shortcut('o')
+            wait_for(lambda: values() == ['Keep this'], 'open single file as workspace')
+            assert script("return document.querySelectorAll('.tab').length") == 1
             assert script("return window.__miniTest.errors") == [], 'uncaught browser error or promise rejection'
             print("PASS: editing, Unicode text, dragging, undo/redo, zoom, tabs, themes, language, saving, file launches and XMind JSON/XML exchange")
         except Exception:

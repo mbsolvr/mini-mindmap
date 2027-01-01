@@ -8,6 +8,7 @@ export interface Confirmation {
   detail?: string;
   cancelLabel?: string;
   allowDismiss?: boolean;
+  save?: () => Promise<boolean>;
 }
 
 export default function ConfirmDialog({
@@ -15,10 +16,11 @@ export default function ConfirmDialog({
   onChoose,
 }: {
   prompt: Confirmation;
-  onChoose: (confirmed: boolean) => void;
+  onChoose: (confirmed: boolean | Promise<boolean>) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     t = useT();
+  const save = prompt.save;
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -50,9 +52,18 @@ export default function ConfirmDialog({
         <button type="button" autoFocus onClick={() => onChoose(false)}>
           {t(prompt.cancelLabel || "Cancel")}
         </button>
+        {save && (
+          <button
+            type="button"
+            className="save-first"
+            onClick={() => onChoose(save())}
+          >
+            {t("Save and continue")}
+          </button>
+        )}
         <button
           type="button"
-          className="confirm-action"
+          className={save ? "confirm-action discard-action" : "confirm-action"}
           onClick={() => onChoose(true)}
         >
           {t(prompt.action)}

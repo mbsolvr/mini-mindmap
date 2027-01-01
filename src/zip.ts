@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { MAX_IMAGE_BYTES } from "./limits.ts";
 
 const INVALID = "Invalid or unsupported minimap file";
@@ -150,9 +150,10 @@ export async function openZip(contents: string, xmind = false) {
     ? "Invalid or unsupported XMind file"
     : "Invalid or unsupported minimap file";
   const { bytes, assetSizes: sizes, checksums } = validateZip(contents, xmind);
+  const { default: Zip } = await import("jszip");
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(bytes);
+    zip = await Zip.loadAsync(bytes);
   } catch {
     throw new Error(INVALID);
   }

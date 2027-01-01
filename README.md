@@ -22,7 +22,7 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **Workspaces** — Keep several maps in tabs, each with its own canvas position and zoom.
 - **Your files** — Save maps and workspaces as `.minimap` files, with auto-save and recovery for unsaved changes.
 - **Export** — Share maps as Markdown, SVG, PNG, or PDF.
-- **XMind exchange** — Import modern or XMind 8 workbooks into tabs and export all tabs as a modern `.xmind` workbook from the File menu. See [file formats and exchange limits](docs/file-formats.md).
+- **XMind exchange** — Import modern or XMind 8 workbooks from the file menu. Choose **Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
 - **Personalize** — Choose the Default or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
 
 ## Installation
@@ -37,17 +37,28 @@ Download a package for your platform from [Releases](https://github.com/mbsolvr/
 
 Click a topic to select it, drag it to rearrange the map, and double-click to edit. Use `Tab` to add a child topic. Press `Enter` to finish editing, then `Enter` again to add a sibling topic. Drag a topic onto empty canvas to make it independent. Right-click the canvas to add independent topics or floating notes.
 
-Zoom controls, keyboard shortcuts and Ctrl+wheel zoom around the center of the visible canvas, keeping the content at that point fixed even when the map is taller than the canvas.
+Use the canvas toolbar to undo, redo, add child, sibling or independent topics, connect them, create summaries and add floating notes. Choose **Layout** to change the map structure, expand or collapse all branches, or reset the view. Click the zoom percentage to return to 100%. Zoom controls, keyboard shortcuts and Ctrl+wheel keep the center of the visible canvas fixed.
 
-To add a summary, select at least two topics with Ctrl-click (Command-click on macOS) or by dragging a selection box, then choose **Add summary** from the Edit menu or the selected topics' context menu. Summary ranges cannot overlap, and a summary or its children cannot be included in another summary. Edit the summary text directly; use its delete button to remove it, its child topics, and their connections.
+Find, outline, settings, export and save are in the top right. **Export** groups choices by scope. Export the current tab as PNG, SVG, PDF, Markdown or a separate Mini Mindmap file, or export all tabs to an XMind workbook. Use the up and down arrows to navigate file, layout, export and save menus, `Enter` to run a command, and `Esc` to dismiss the menu.
+
+Press `Ctrl+F` (`⌘F` on macOS) to find topics, summaries and floating notes in the current map. Typing only counts matches. Use `Enter` or `Shift+Enter` to cycle forward or backward and `Esc` to close. Locating a hidden match expands the branches needed to show it. Expansion is saved with the map and can be undone in one step after closing Find.
+
+To add a summary, select at least two topics with Ctrl-click (Command-click on macOS) or by dragging a selection box. Choose **Summary** on the canvas toolbar or **Add summary** in the selected topics' context menu. Summary ranges cannot overlap, and a summary or its children cannot be included in another summary. Edit the summary text directly. Its delete button removes the summary, its child topics and their connections.
 
 A summary remains visible when some grouped topics are collapsed or hidden, and its bracket follows the visible member cards and their visible descendants. The summary, its bracket and its children hide only when every member is collapsed or hidden; they return when any member is expanded and visible. Folding a group preserves its summary data.
 
 Moving a grouped topic into its own summary makes it a child and removes it from the bracket; at least one grouped topic must remain outside the summary.
 
-Use **Save** to choose a `.minimap` file. When enabled, auto-save keeps the file up to date. Use the switch in the status bar to turn auto-save on or off. A separate recovery draft can restore unsaved work after an unexpected exit.
+Click **Save** in the top right or press `Ctrl+S` to save the entire workspace. Choose a `.minimap` file the first time you save. Click the arrow next to **Save** to toggle **Auto-save workspace** or choose **Save As…**. The switch stays in sync with Settings. Auto-save starts once you choose a file. Manual saves and recovery drafts still work when auto-save is off.
 
-Choose **New workspace** in the application menu to close the current workspace and start with one blank map. Unsaved changes require confirmation. The tab bar's **＋** adds a map to the current workspace.
+### Files and tabs
+
+Click **File** or the workspace name at the top left to see its path, save a copy with **Save As**, or switch files. The app keeps up to eight recently opened or saved-as workspace paths on this device. Removing an entry or clearing the list leaves the files intact.
+
+- **New workspace** and **Open** replace all tabs, including when opening a single map. You can save, discard changes, or cancel. A cancelled or failed save leaves the current workspace open.
+- **Import as tabs** appends every map from another `.minimap` file without changing the save destination. Undo reverses the whole import.
+- Click **＋** to start typing in a new tab. Double-click a tab to rename it, drag to reorder, or right-click to duplicate, move, close or export a single map as a separate `.minimap` file. Closing removes the map from the workspace. Press `Ctrl+Z` to restore it.
+- Click the tab count to search by tab name or central topic. Choose a match with the arrow keys and press `Enter`. Switching tabs alone leaves the document clean. The next save records the active tab.
 
 On Windows, double-click a `.minimap` file to open it in Mini Mindmap. If the app is already running, it opens the file in the existing window.
 
@@ -66,8 +77,18 @@ New tabs and imports are limited to 100 tabs per workspace. Larger existing `.mi
 | `Delete` / `Backspace` | Delete the selected topic |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
+| `Ctrl+N` / `Ctrl+O` | New / open workspace |
+| `Alt+F` / `Alt+E` | Open the file menu / focus the edit toolbar |
+| `Alt+S` or `Alt+V` / `Alt+O` | Open layout and view controls / open settings |
+| `Ctrl+T` / `Ctrl+W` | New / close tab (keep the last tab) |
+| `Ctrl+K` | Search and switch tabs |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+PageDown` / `Ctrl+PageUp` | Next / previous tab |
+| `Ctrl+1` through `Ctrl+8` / `Ctrl+9` | Select a tab by number / jump to the last tab |
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+S` | Save as |
+| `Ctrl+F` | Find in the current map |
+| `F` | Fit the map to the canvas |
 | `Ctrl++` / `Ctrl+=` | Zoom in |
 | `Ctrl+-` | Zoom out |
 | Drag on empty canvas | Select topics |

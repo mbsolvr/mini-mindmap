@@ -102,7 +102,7 @@ test("importing a single map records the old workspace through the shared histor
     const workspaceRef = { current: initial }, historyRef = { current: [] }, redoRef = { current: [initial] };
     let recorded;
     const hook = useDocumentFile({ workspace: initial, workspaceRef, historyRef, redoRef, savedRef: { current: false }, pathRef: { current: "/tmp/current.minimap" }, openingRef: { current: false }, dirtyRef: { current: false }, setWorkspace() {}, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened() {}, updateDirty() {}, markTabsSaved() {}, confirm: async () => true, recordHistory: snapshot => { recorded = snapshot; historyRef.current.push(snapshot); redoRef.current = []; } });
-    await hook.openCopy();
+    await hook.importMaps();
     assert.equal(recorded, initial);
     assert.equal(workspaceRef.current.tabs.length, 2);
     assert.equal(workspaceRef.current.tabs[1].tree.text, "Imported");

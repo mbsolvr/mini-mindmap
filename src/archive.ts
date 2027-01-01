@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { parseDocument } from "./model.ts";
 import type { MapContent, MindNode } from "./types.ts";
 import { MAX_IMAGE_BYTES, validateFileTabCount } from "./limits.ts";
@@ -23,6 +22,7 @@ const mediaTypes: Record<string, string> = {
 export async function createArchive(contents: string): Promise<string> {
   if (contents.length > MAX_DOCUMENT_CHARS) throw new Error(TOO_LARGE);
   const document = parseDocument(contents);
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip(),
     images = new Map<string, string>();
   function writeNode(node: MindNode): MindNode {

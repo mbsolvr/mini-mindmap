@@ -10,11 +10,12 @@ import { makeKey } from "./ids.ts";
 export { makeKey } from "./ids.ts";
 
 // Keep view identity stable across immutable edits without saving viewport state to the file.
-const tabViews = new WeakMap<Workspace["tabs"][number], object>();
-export function tabViewKey(tab: Workspace["tabs"][number]): object {
+let viewId = 0;
+const tabViews = new WeakMap<Workspace["tabs"][number], { id: number }>();
+export function tabViewKey(tab: Workspace["tabs"][number]) {
   let key = tabViews.get(tab);
   if (!key) {
-    key = {};
+    key = { id: ++viewId };
     tabViews.set(tab, key);
   }
   return key;

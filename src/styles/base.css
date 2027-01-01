@@ -1,5 +1,6 @@
 :root {
-  font-family: Inter, "Noto Sans CJK SC", sans-serif;
+  font-family:
+    Inter, "Segoe UI", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
   color: #e1e1df;
   background: #191919;
   font-size: 14px;
@@ -39,6 +40,11 @@ main {
   display: flex;
   flex-direction: column;
 }
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
 header {
   background: #202020;
   border-bottom: 1px solid #3c3c3c;
@@ -52,14 +58,6 @@ nav {
   height: 36px;
   align-items: center;
 }
-.menu {
-  position: relative;
-}
-.menu > button {
-  padding: 7px 12px;
-  border-radius: 4px;
-}
-.dropdown,
 .context {
   position: absolute;
   min-width: 180px;
@@ -70,11 +68,6 @@ nav {
   box-shadow: 0 8px 22px #0006;
   z-index: 10;
 }
-.dropdown {
-  top: 31px;
-  left: 0;
-}
-.dropdown button,
 .context > button {
   display: block;
   width: 100%;
@@ -116,6 +109,7 @@ nav {
 }
 .error {
   background: #653a37;
+  color: #fff;
   padding: 9px 16px;
 }
 .error button {
