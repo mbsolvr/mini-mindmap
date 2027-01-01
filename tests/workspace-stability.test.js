@@ -28,6 +28,33 @@ test("structural edits reconcile summary members atomically and reject invalid l
   assert.deepEqual(errors, ["This change would create conflicting summaries"]);
 });
 
+test("file transitions preserve the distinction between recovery, import and a clean open", async (t) => {
+  const runtime = hookRuntime();
+  t.after(() => runtime.unmount());
+  const { useWorkspace } = await loadHook(new URL("../src/hooks/useWorkspace.ts", import.meta.url), runtime.hooks);
+  const opening = { current: true };
+  const render = () => runtime.render(() => useWorkspace(opening, () => {}));
+  const ws = render();
+  const restored = richWorkspace();
+  ws.fileActions.replaceWorkspace(restored, "recovery");
+  assert.equal(render().workspace, restored);
+  assert.equal(ws.dirtyRef.current, true);
+  assert.ok(restored.tabs.every(ws.isTabDirty));
+
+  ws.fileActions.appendMaps(ws.workspace);
+  const imported = render().workspace;
+  assert.equal(imported.active, restored.tabs.length);
+  assert.deepEqual(ws.historyRef.current, [restored]);
+  assert.equal(ws.travel(ws.historyRef.current, ws.redoRef.current), restored);
+  assert.equal(ws.dirtyRef.current, true);
+  ws.fileActions.replaceWorkspace(imported, "clean");
+  assert.deepEqual(ws.redoRef.current, []);
+  assert.deepEqual(ws.historyRef.current, []);
+  assert.equal(ws.dirtyRef.current, false);
+  assert.ok(imported.tabs.every(tab => !ws.isTabDirty(tab)));
+  assert.equal(render().workspace, imported);
+});
+
 test("rerendering an unchanged workspace does not serialize it again", async () => {
   const runtime = hookRuntime();
   const { useWorkspace } = await loadHook(
@@ -88,9 +115,7 @@ async function setup(t) {
   render();
   const initial = { ...richWorkspace(), active: 0 };
   result.ws.commit(initial, false);
-  result.ws.savedRef.current = true;
-  result.ws.markTabsSaved(initial);
-  result.ws.updateDirty();
+  result.ws.fileActions.markSaved(initial);
   render();
   t.after(() => runtime.unmount());
   return { render, initial };
@@ -144,9 +169,7 @@ test("mixed edits undo and redo exactly, keep tab identity, and restore the save
     expected.push(structuredClone(next));
     if (i === 32) {
       saved = serializeWorkspace(next);
-      ws.savedRef.current = true;
-      ws.markTabsSaved(next);
-      ws.updateDirty();
+      ws.fileActions.markSaved(next);
     }
     if (i % 10 === 0)
       assert.deepEqual(

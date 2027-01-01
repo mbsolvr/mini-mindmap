@@ -1,15 +1,7 @@
+import { loadFileHook } from "./helpers/files.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadHook as loadWithHooks } from "./helpers/hooks.mjs";
 import { newDocument, serializeWorkspace, workspaceFromDocument, sameSnapshot } from "../src/model.ts";
-
-function loadHook() {
-  return loadWithHooks(
-    new URL("../src/hooks/useDocumentFile.ts", import.meta.url),
-    globalThis.__fileHookTest,
-    { 'import { useRecovery } from "./useRecovery.ts";': 'const useRecovery = () => ({ flush: async () => {} });' },
-  );
-}
 
 test("saving a snapshot keeps edits made while the write is pending dirty", async () => {
   const previous = { hook: globalThis.__fileHookTest, window: globalThis.window };
@@ -18,7 +10,7 @@ test("saving a snapshot keeps edits made while the write is pending dirty", asyn
   globalThis.__fileHookTest = { useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === "function" ? initial() : initial, () => {}] };
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: (_command, args) => { written = args.contents; signalStarted(); return new Promise(resolve => { finish = resolve; }); } } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspace = workspaceFromDocument(newDocument());
     const workspaceRef = { current: workspace }, savedRef = { current: false }, dirtyRef = { current: true };
     const hook = useDocumentFile({ markTabsSaved: snapshot => { savedSnapshot = snapshot; }, workspace, workspaceRef, savedRef, dirtyRef, setWorkspace() {}, historyRef: { current: [] }, redoRef: { current: [] }, openingRef: { current: false }, pathRef: { current: "/tmp/map.json" }, setStatus: value => { status = value; }, setError() {}, onOpened() {}, updateDirty: () => { dirtyRef.current = !savedRef.current || !sameSnapshot(workspaceRef.current, savedSnapshot); } });
@@ -46,7 +38,7 @@ test("opening a workspace restores the saved tabs and file association", async (
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return command === "open_copy" ? { contents: archive } : "/tmp/maps.minimap"; } } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspaceRef = { current: initial }, savedRef = { current: false }, pathRef = { current: "" }, openingRef = { current: false };
     let selected;
     const hook = useDocumentFile({ markTabsSaved() {}, workspace: initial, workspaceRef, savedRef, pathRef, openingRef, dirtyRef: { current: false }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() {}, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened: key => { selected = key; }, updateDirty() {} });
@@ -66,7 +58,7 @@ test("opening a corrupt file leaves the workspace and file association untouched
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { contents: Buffer.from("corrupt").toString("base64") }; } } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspace = workspaceFromDocument(newDocument("Keep this"));
     const workspaceRef = { current: workspace }, savedRef = { current: true }, pathRef = { current: "/tmp/original.minimap" }, openingRef = { current: false };
     let error;
@@ -89,7 +81,7 @@ test("importing a single map records the old workspace through the shared histor
   globalThis.__fileHookTest = { useEffect() {}, useRef: value => ({ current: value }), useState: value => [typeof value === "function" ? value() : value, () => {}] };
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async () => ({ contents: archive }) } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspaceRef = { current: initial }, historyRef = { current: [] }, redoRef = { current: [initial] };
     let recorded;
     const hook = useDocumentFile({ workspace: initial, workspaceRef, historyRef, redoRef, savedRef: { current: false }, pathRef: { current: "/tmp/current.minimap" }, openingRef: { current: false }, dirtyRef: { current: false }, setWorkspace() {}, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened() {}, updateDirty() {}, markTabsSaved() {}, confirm: async () => true, recordHistory: snapshot => { recorded = snapshot; historyRef.current.push(snapshot); redoRef.current = []; } });
@@ -111,7 +103,7 @@ test("cancelling workspace replacement keeps unsaved changes and the current fil
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { contents: archive }; } } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspaceRef = { current: initial }, pathRef = { current: "/tmp/original.minimap" };
     const hook = useDocumentFile({ markTabsSaved() {}, workspace: initial, workspaceRef, pathRef, savedRef: { current: false }, openingRef: { current: false }, dirtyRef: { current: true }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() { throw new Error("workspace changed"); }, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened() {}, updateDirty() {}, confirm: async () => false });
     await hook.openCopy();
@@ -128,7 +120,7 @@ test("a durability warning retains the new path and recovery state until retry s
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { path: '/tmp/new.minimap', warning }; } } } };
   try {
-    const { useDocumentFile } = await loadHook();
+    const useDocumentFile = await loadFileHook(globalThis.__fileHookTest);
     const workspace = workspaceFromDocument(newDocument('New contents'));
     const workspaceRef = { current: workspace }, savedRef = { current: true }, pathRef = { current: '' }, dirtyRef = { current: true };
     const hook = useDocumentFile({ workspace, workspaceRef, savedRef, pathRef, dirtyRef, openingRef: { current: false }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() {}, setStatus() {}, onOpened() {}, markTabsSaved(snapshot) { marked++; savedSnapshot = snapshot; }, setError: value => { error = value; }, updateDirty() { dirtyRef.current = !savedRef.current || !sameSnapshot(workspaceRef.current, savedSnapshot); } });

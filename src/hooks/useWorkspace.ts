@@ -16,6 +16,58 @@ import { checkWorkspaceBudget } from "../parseBudget.ts";
 import { hasSummaryConflict, settleSummaries } from "../summaries.ts";
 import type { MapContent, MindNode, Workspace } from "../types.ts";
 
+interface FileState {
+  workspaceRef: RefObject<Workspace>;
+  savedRef: RefObject<boolean>;
+  historyRef: RefObject<Workspace[]>;
+  redoRef: RefObject<Workspace[]>;
+  setWorkspace: (workspace: Workspace) => void;
+  markTabsSaved: (snapshot: Workspace) => void;
+  updateDirty: () => void;
+  recordHistory: (snapshot: Workspace) => void;
+}
+
+// Replacing and importing must work even while openingRef blocks ordinary edits.
+export function workspaceFileActions({
+  workspaceRef, savedRef, historyRef, redoRef, setWorkspace,
+  markTabsSaved, updateDirty, recordHistory,
+}: FileState) {
+  function markSaved(snapshot: Workspace) {
+    savedRef.current = true;
+    markTabsSaved(snapshot);
+    updateDirty();
+  }
+
+  function replaceWorkspace(next: Workspace, source: "clean" | "recovery") {
+    workspaceRef.current = next;
+    historyRef.current = [];
+    redoRef.current = [];
+    if (source === "clean") markSaved(next);
+    else {
+      savedRef.current = false;
+      updateDirty();
+    }
+    setWorkspace(next);
+  }
+
+  function appendMaps(imported: Workspace) {
+    const previous = workspaceRef.current;
+    validateTabCount(previous.tabs.length + imported.tabs.length);
+    const next = {
+      ...previous,
+      tabs: [...previous.tabs, ...imported.tabs],
+      active: previous.tabs.length + imported.active,
+    };
+    checkWorkspaceBudget(next.tabs);
+    recordHistory(previous);
+    workspaceRef.current = next;
+    updateDirty();
+    setWorkspace(next);
+  }
+
+  return { markSaved, replaceWorkspace, appendMaps };
+}
+
 export function useWorkspace(
   openingRef: RefObject<boolean>,
   onUnsaved: () => void,
@@ -163,14 +215,15 @@ export function useWorkspace(
   }
   return {
     workspace,
-    setWorkspace,
     workspaceRef,
-    savedRef,
+    fileActions: workspaceFileActions({
+      workspaceRef, savedRef, historyRef, redoRef, setWorkspace,
+      markTabsSaved, updateDirty, recordHistory,
+    }),
     historyRef,
     redoRef,
     dirtyRef,
     savedVersion,
-    markTabsSaved,
     isTabDirty,
     updateDirty,
     recordHistory,

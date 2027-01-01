@@ -47,7 +47,7 @@ test("workspace commits record history and ignore changes while opening", async 
     hook.changeTree(key, node => ({ ...node, text: "ignored" }));
     assert.equal(hook.workspaceRef.current.tabs[0].tree.text, "changed");
     assert.equal(hook.historyRef.current.length, 1);
-    hook.markTabsSaved(changed);
+    hook.fileActions.markSaved(changed);
     assert.equal(hook.isTabDirty(changed.tabs[0]), false);
     hook.historyRef.current = Array.from({ length: 130 }, () => original);
     hook.redoRef.current = [changed];
