@@ -144,16 +144,54 @@ pub(crate) fn clear_target(store: tauri::State<'_, Store>) -> Result<(), String>
     Ok(())
 }
 
+fn suggested_file_name(title: Option<&str>) -> String {
+    // A topic can come from an imported document. Only suggest a single file name.
+    // Even 60 four-byte characters leave room for the extension.
+    let short: String = title.unwrap_or_default().trim().chars().take(60).collect();
+    let clean = short
+        .split(|c: char| c.is_whitespace() || c.is_control() || r#"<>:"/\|?*"#.contains(c))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut stem = clean.trim_end_matches([' ', '.']);
+    while let Some((name, ext)) = stem.rsplit_once('.') {
+        if !ext.eq_ignore_ascii_case("minimap") {
+            break;
+        }
+        stem = name.trim_end_matches([' ', '.']);
+    }
+    let name = stem.trim_start_matches([' ', '.']);
+    if name.is_empty() {
+        return "mini-mindmap.minimap".into();
+    }
+    let device = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(
+        device.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || device
+        .strip_prefix("COM")
+        .or_else(|| device.strip_prefix("LPT"))
+        .is_some_and(|n| n.chars().count() == 1 && "0123456789¹²³".contains(n));
+    let prefix = if reserved { "_" } else { "" };
+    format!("{prefix}{name}.minimap")
+}
+
 #[tauri::command]
 pub(crate) async fn save_as(
     app: tauri::AppHandle,
     contents: String,
+    title: Option<String>,
 ) -> Result<Option<SaveResult>, String> {
     let bytes = decode_archive(&contents)?;
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("Mini Mindmap", &["minimap"])
-            .set_file_name("mini-mindmap.minimap")
+            .set_file_name(suggested_file_name(title.as_deref()))
             .save_file()
         else {
             return Ok(None);
@@ -216,6 +254,29 @@ mod tests {
     use super::*;
     use crate::test_support::temp_dir;
     use std::fs;
+
+    #[test]
+    fn suggested_names_are_portable_and_have_a_single_extension() {
+        for (title, expected) in [
+            ("🎬 巷口露天电影夜", "🎬 巷口露天电影夜.minimap"),
+            (
+                " ../产品\\计划: Q1\t|*? 复盘. ",
+                "产品 计划 Q1 复盘.minimap",
+            ),
+            ("笔记.MINIMAP.minimap", "笔记.minimap"),
+            ("con", "_con.minimap"),
+            ("LPT1.report", "_LPT1.report.minimap"),
+            ("Comics", "Comics.minimap"),
+            ("..\0//?", "mini-mindmap.minimap"),
+        ] {
+            assert_eq!(suggested_file_name(Some(title)), expected);
+        }
+        assert_eq!(suggested_file_name(None), "mini-mindmap.minimap");
+        assert_eq!(
+            suggested_file_name(Some(&"🌱".repeat(61))),
+            format!("{}.minimap", "🌱".repeat(60))
+        );
+    }
 
     #[test]
     fn opening_stages_only_valid_archive_bytes() {

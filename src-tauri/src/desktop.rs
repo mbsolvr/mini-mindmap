@@ -44,6 +44,39 @@ pub(crate) async fn copy_png(app: tauri::AppHandle, data: String) -> Result<(), 
     .map_err(|error| error.to_string())?
 }
 
+#[tauri::command]
+pub(crate) async fn copy_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.clipboard()
+            .write_text(text)
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+const MAX_CLIPBOARD_TEXT_BYTES: usize = 16 * 1024 * 1024;
+
+fn validate_clipboard_text(text: String) -> Result<String, String> {
+    if text.len() > MAX_CLIPBOARD_TEXT_BYTES {
+        return Err("Clipboard text exceeds 16 MB".into());
+    }
+    Ok(text)
+}
+
+#[tauri::command]
+pub(crate) async fn read_text(app: tauri::AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = app
+            .clipboard()
+            .read_text()
+            .map_err(|error| error.to_string())?;
+        validate_clipboard_text(text)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 fn clipboard_image(data: String) -> Result<tauri::image::Image<'static>, String> {
     let (_, bytes) = export_bytes("png", data)?;
     tauri::image::Image::from_bytes(&bytes).map_err(|error| format!("Invalid PNG data: {error}"))
@@ -153,5 +186,12 @@ mod tests {
         let image = clipboard_image(png.into()).unwrap();
         assert_eq!((image.width(), image.height()), (1, 1));
         assert!(clipboard_image(STANDARD.encode(b"\x89PNG\r\n\x1a\ninvalid")).is_err());
+    }
+
+    #[test]
+    fn clipboard_text_enforces_size_limit() {
+        assert_eq!(validate_clipboard_text("# Title\n- A".into()).unwrap(), "# Title\n- A");
+        let oversized = "a".repeat(MAX_CLIPBOARD_TEXT_BYTES + 1);
+        assert!(validate_clipboard_text(oversized).is_err());
     }
 }

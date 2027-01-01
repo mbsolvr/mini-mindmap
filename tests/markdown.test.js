@@ -14,3 +14,21 @@ test("embeds images and retains links and image-only nodes", () => {
   assert.match(result, /说明 \[打开\]\(<https:\/\/example\.com>\)/);
   assert.throws(() => toMarkdown(node("x", [], { image: { src: "file:///tmp/image.png" } })), /image format/);
 });
+test("exports topic labels as inline code and notes as indented blockquotes", () => {
+  const tree = node(
+    "根主题",
+    [node("子主题", [], { labels: ["P0", "后端"], notes: "第一行\n第二行 *重点*" })],
+    { notes: "整体说明", labels: ["草案"] },
+  );
+  const result = toMarkdown(tree);
+  assert.equal(
+    result,
+    "# 根主题 `草案`\n\n> 整体说明\n\n- 子主题 `P0` `后端`\n  > 第一行\n  > 第二行 \\*重点\\*\n",
+  );
+});
+test("label backticks cannot end a code span and create a Markdown link", () => {
+  const result = toMarkdown(node("Topic", [], {
+    labels: ["a`[click](https://example.com)", "``edge``", "a\nb"],
+  }));
+  assert.equal(result, "# Topic ``a`[click](https://example.com)`` ``` ``edge`` ``` `a b`\n\n");
+});

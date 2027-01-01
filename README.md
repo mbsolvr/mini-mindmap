@@ -22,8 +22,8 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **Workspaces** — Keep several maps in tabs, each with its own canvas position and zoom.
 - **Your files** — Save maps and workspaces as `.minimap` files, with auto-save and recovery for unsaved changes.
 - **Export** — Share maps as Markdown, SVG, PNG, or PDF.
-- **XMind exchange** — Import modern or XMind 8 workbooks from the file menu. Choose **Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
-- **Personalize** — Choose the Default or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
+- **XMind exchange** — Import modern or XMind 8 workbooks with **File → Import → Import XMind**. Choose **File → Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
+- **Personalize** — Choose the Default, Slate, or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
 
 ## Installation
 
@@ -39,7 +39,7 @@ Click a topic to select it, drag it to rearrange the map, and double-click to ed
 
 Use the canvas toolbar to undo, redo, add child, sibling or independent topics, connect them, create summaries and add floating notes. Choose **Layout** to change the map structure, expand or collapse all branches, or reset the view. Click the zoom percentage to return to 100%. Zoom controls, keyboard shortcuts and Ctrl+wheel keep the center of the visible canvas fixed.
 
-Find, outline, settings, export and save are in the top right. **Export** groups choices by scope. Export the current tab as PNG, SVG, PDF, Markdown or a separate Mini Mindmap file, or export all tabs to an XMind workbook. Use the up and down arrows to navigate file, layout, export and save menus, `Enter` to run a command, and `Esc` to dismiss the menu.
+Find, Outline, Settings and Save are in the top right. Use `↑` and `↓` to navigate the File and Layout menus and `Enter` to run a command. Hover, click or press `→` to open a submenu in File. Press `←` to return or `Esc` to close one level at a time.
 
 Press `Ctrl+F` (`⌘F` on macOS) to find topics, summaries and floating notes in the current map. Typing only counts matches. Use `Enter` or `Shift+Enter` to cycle forward or backward and `Esc` to close. Locating a hidden match expands the branches needed to show it. Expansion is saved with the map and can be undone in one step after closing Find.
 
@@ -56,7 +56,8 @@ Click **Save** in the top right or press `Ctrl+S` to save the entire workspace. 
 Click **File** or the workspace name at the top left to see its path, save a copy with **Save As**, or switch files. The app keeps up to eight recently opened or saved-as workspace paths on this device. Removing an entry or clearing the list leaves the files intact.
 
 - **New workspace** and **Open** replace all tabs, including when opening a single map. You can save, discard changes, or cancel. A cancelled or failed save leaves the current workspace open.
-- **Import as tabs** appends every map from another `.minimap` file without changing the save destination. Undo reverses the whole import.
+- **File → Import** appends maps from a `.minimap` or XMind file without changing the save destination. Undo reverses the whole import. You can also copy the AI prompt or paste an outline as a new tab (`Ctrl+Shift+V`).
+- **File → Export** groups formats by scope. Export the current tab as PNG, SVG, PDF, Markdown or a separate Mini Mindmap file, or export all tabs to an XMind workbook.
 - Click **＋** to start typing in a new tab. Double-click a tab to rename it, drag to reorder, or right-click to duplicate, move, close or export a single map as a separate `.minimap` file. Closing removes the map from the workspace. Press `Ctrl+Z` to restore it.
 - Click the tab count to search by tab name or central topic. Choose a match with the arrow keys and press `Enter`. Switching tabs alone leaves the document clean. The next save records the active tab.
 

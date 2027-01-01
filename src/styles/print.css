@@ -115,6 +115,34 @@
     margin: 4pt 0;
     break-inside: avoid;
   }
+  .print-labels {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3pt;
+    margin-left: 5pt;
+    vertical-align: middle;
+  }
+  .print-label {
+    display: inline-block;
+    padding: 0.5pt 4.5pt;
+    border: 0.6pt solid #9db0c4;
+    border-radius: 8pt;
+    background: #eef4fa;
+    color: #294666;
+    font-size: 7.5pt;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .print-note {
+    margin: 2pt 0 4pt;
+    padding-left: 6pt;
+    border-left: 2pt solid #c6cfd6;
+    color: #50606e;
+    font-size: 8.5pt;
+    font-weight: 400;
+    line-height: 1.45;
+    white-space: pre-wrap;
+  }
   .print-foot {
     margin-top: 20pt;
     padding-top: 6pt;

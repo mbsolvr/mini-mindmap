@@ -46,6 +46,8 @@ BRIDGE = """(() => {
       if (command === 'accept_open') { const path = state.pendingPath; state.pendingPath = null; return path || '/tmp/mini-mindmap-test.minimap'; }
       if (command === 'export_file') { state.exports.push(args); return true; }
       if (command === 'copy_png') { state.clipboard = args.data; return; }
+      if (command === 'copy_text') { state.clipboardText = args.text; return; }
+      if (command === 'read_text') return state.pendingText ?? state.clipboardText ?? '';
       if (command === 'open_link' || command === 'clear_target') return null;
       if (command === 'read_recovery') return sessionStorage.getItem('recovery');
       if (command === 'write_recovery') { if (state.failRecovery) throw new Error('simulated recovery write failure'); sessionStorage.setItem('recovery', args.contents); return null; }
@@ -150,6 +152,17 @@ def run():
                 else:
                     request(api + f"/element/{target}/click", {})
 
+            def hover(selector, duration=0, pause=0):
+                request(api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "actions": [
+                    {"type": "pointerMove", "duration": duration, "origin": {ELEMENT: element(selector)}, "x": 0, "y": 0},
+                    {"type": "pause", "duration": pause}]}]})
+
+            def file_command(section, label):
+                click('.file-trigger')
+                click(f'.file-actions [aria-label="{section}"]')
+                click(f'.file-submenu [aria-label="{label}"]')
+                assert not script("return !!document.querySelector('.file-panel')")
+
             def keys(selector, text):
                 target = wait_for(lambda: element(selector), selector)
                 request(api + f"/element/{target}/value", {"text": text})
@@ -166,6 +179,176 @@ def run():
 
             wait_for(lambda: values(), "map canvas")
             assert script("return document.querySelector('main').dataset.theme") == 'default'
+
+            def edit_metadata(name, selector='.root-node'):
+                script("""document.querySelector(arguments[0]).dispatchEvent(new MouseEvent('contextmenu',
+                  {bubbles:true,cancelable:true,clientX:200,clientY:120}))""", selector)
+                script("[...document.querySelectorAll('.context-actions button')].find(b=>b.textContent.trim()===arguments[0]).click()", name)
+                wait_for(lambda: script("return !!document.querySelector('.topic-inspector')"), name)
+
+            def saved_tree():
+                encoded = script("return window.__miniTest.saved")
+                if not encoded:
+                    return {}
+                with zipfile.ZipFile(BytesIO(base64.b64decode(encoded))) as archive:
+                    manifest = json.loads(archive.read('manifest.json'))
+                    return json.loads(archive.read(manifest['maps'][0]))['tree']
+
+            note = '.inspector-textarea'
+            url = '.inspector-field input'
+            label = '.inspector-inline-form input'
+            for done in ('click', 'keyboard'):
+                edit_metadata('Topic note')
+                keys(note, 'one edit')
+                if done == 'click':
+                    click('.inspector-primary')
+                else:
+                    keys(note, '\ue009\ue007\ue000')
+                assert script("return !document.querySelector('.topic-inspector') && document.querySelector('.topic-note-badge')?.title==='one edit'")
+                click('[aria-label="Undo"]')
+                assert script("return !document.querySelector('.topic-note-badge,.tab-dirty')"), 'one undo reverts the entire note'
+
+            edit_metadata('Topic note')
+            keys(note, 'first draft')
+            click('.quick-save')
+            wait_for(lambda: saved_tree().get('notes') == 'first draft', 'toolbar saves active note')
+            click('.topic-note-badge')
+            keys(note, '\ue009a\ue000auto draft')
+            wait_for(lambda: saved_tree().get('notes') == 'auto draft', 'autosave while typing a note')
+            keys(note, '\ue009a\ue000find draft\ue009f\ue000')
+            wait_for(lambda: script("return !!document.querySelector('.find-bar') && document.querySelector('.topic-note-badge')?.title==='find draft'"), 'find keeps active note')
+            press_key('\ue00c')
+            click('.topic-note-badge')
+            keys(note, '\ue009a\ue000tab draft')
+            click('.new-tab')
+            click('.tab-open')
+            assert script("return document.querySelector('.topic-note-badge')?.title") == 'tab draft'
+            wait_for(lambda: saved_tree().get('notes') == 'tab draft', 'autosave after tab switch')
+
+            edit_metadata('Topic link')
+            keys(url, 'not a url\ue009s\ue000')
+            wait_for(lambda: script("return !!document.querySelector('.inspector-error')"), 'invalid link stops save')
+            click('.tab:nth-child(2) .tab-open')
+            assert script("return !!document.querySelector('.tab:first-child.active') && document.querySelector('.inspector-field input')?.value==='not a url'"), 'invalid link survives attempted tab switch'
+            click('.new-tab')
+            assert script("return document.querySelectorAll('.tab').length===2 && !!document.querySelector('.inspector-error')")
+            click('.quick-save')
+            assert script("return document.querySelector('.inspector-field input')?.value") == 'not a url'
+            assert script("return document.querySelector('.quick-save').textContent") == 'Save'
+            assert 'link' not in saved_tree()
+            keys(url, '\ue009a\ue000example.org:8080/path')
+            keys('.inspector-field:nth-child(2) input', 'Docs\ue009s\ue000')
+            wait_for(lambda: saved_tree().get('link') == {'url': 'https://example.org:8080/path', 'label': 'Docs'}, 'Ctrl+S saves link and label')
+            keys(url, '\ue009a\ue000HTTPS://Example.com/next')
+            click('.quick-save')
+            wait_for(lambda: saved_tree().get('link', {}).get('url') == 'https://example.com/next', 'toolbar commits changed link')
+
+            for shortcut_key in ('o', 'e'):
+                edit_metadata('Topic link')
+                keys(url, '\ue009a\ue000example.org/' + shortcut_key)
+                script("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:arguments[0],altKey:true,bubbles:true,cancelable:true}))", shortcut_key)
+                wait_for(lambda: script("return !document.querySelector('.topic-inspector') && document.querySelector('.open-link')?.title.endsWith(arguments[0])", 'https://example.org/' + shortcut_key), 'toolbar shortcut commits valid link')
+                if shortcut_key == 'o':
+                    press_key('\ue00c')
+
+            edit_metadata('Topic labels')
+            keys(label, 'W'*60 + '\ue007')
+            assert script("""const pill=document.querySelector('.node-label'), card=pill.closest('.node');
+              return pill.scrollWidth<=pill.clientWidth+1 && pill.getBoundingClientRect().right<=card.getBoundingClientRect().right""")
+            assert request(api + '/execute/async', {"script": """const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{
+              const m=document.querySelector('.map'), raw=makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg;
+              const holder=document.createElement('div'); holder.style.cssText='position:fixed;left:-10000px'; holder.innerHTML=raw; document.body.appendChild(holder);
+              const text=[...holder.querySelectorAll('text')].find(t=>t.textContent==='W'.repeat(60));
+              const dot=text?.previousElementSibling, pill=dot?.previousElementSibling;
+              const r=text?.getBoundingClientRect(), p=pill?.getBoundingClientRect();
+              holder.remove(); done(dot?.matches('circle') && pill?.matches('rect') &&
+                r.left>=p.left && r.right<=p.right && r.top>=p.top && r.bottom<=p.bottom);
+            });""", "args": []}), 'SVG retains the full label inside its pill'
+            click('[aria-label="Add Child Topic"]')
+            edit_metadata('Topic labels', '.depth-1 > .node')
+            keys(label, 'child\ue007')
+            keys(label, 'draft')
+            click('.root-node .node-label')
+            assert script("return document.querySelector('.inspector-inline-form input').value") == '', 'label draft stays on its topic'
+
+            click('.inspector-tabs button:first-child')
+            keys(note, '\ue009a\ue000close draft')
+            script("window.__miniTest.close({preventDefault(){}})")
+            wait_for(lambda: script("return !!document.querySelector('#confirm-title')"), 'close warns about active note')
+            click('.close-tab-actions .confirm-action')
+            wait_for(lambda: script("return window.__miniTest.destroyed"), 'close with active note')
+            assert script("return JSON.parse(sessionStorage.getItem('recovery')).tabs[0].tree.notes") == 'close draft'
+            assert script("return window.__miniTest.errors") == []
+            script("window.addEventListener('pagehide', () => sessionStorage.removeItem('recovery'), {once:true})")
+            request(api + '/refresh', {})
+            wait_for(lambda: values(), 'fresh map after metadata tests')
+
+            def reject_outline(text_js, message):
+                script("window.__miniTest.clipboardText=" + text_js)
+                file_command('Import', 'Paste outline as tab')
+                for source in ('menu', 'canvas'):
+                    if source == 'canvas':
+                        assert script('''const data=new DataTransfer(); data.setData('text/plain',__miniTest.clipboardText);
+                          const e=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
+                          document.querySelector('.root-node').dispatchEvent(e); return e.defaultPrevented''')
+                    wait_for(lambda: script("return document.querySelector('[role=alert]')?.textContent.includes(arguments[0])", message), f'{source} rejects oversized outline')
+                    assert values() == ['Central Topic'] and script("return document.querySelectorAll('.tab').length===1 && !document.querySelector('.tab-dirty,.topic-note-badge')")
+                    click('[role=alert] button')
+                script("delete window.__miniTest.clipboardText")
+
+            reject_outline("'# A\\n> '+'x'.repeat(1000000)+'\\n- B\\n> important'", '1,000,000')
+            reject_outline("'# Too large\\n'+' '.repeat(16*1024*1024)", '16 MB')
+
+            script("window.__miniTest.pendingText=new Promise(resolve=>window.__miniTest.releaseText=resolve)")
+            file_command('Import', 'Paste outline as tab')
+            edit_metadata('Topic link')
+            keys(url, 'example.org/draft')
+            # Leave the input without submitting. The draft is still local to the inspector.
+            script("document.querySelector('.topic-inspector .inspector-primary').focus()")
+            script("window.__miniTest.releaseText('# Late outline'); delete window.__miniTest.pendingText")
+            wait_for(lambda: script("return document.querySelector('[role=alert]')?.textContent.includes('paste the outline again')"), 'new edit cancels late paste')
+            assert values() == ['Central Topic'] and script("return document.querySelectorAll('.tab').length") == 1
+            assert script("return document.querySelector('.inspector-field input')?.value==='example.org/draft' && !document.querySelector('.open-link')"), 'late paste keeps the link draft uncommitted'
+            press_key('\ue00c')
+            click('[role=alert] button')
+
+            script("window.__miniTest.pendingText=new Promise(resolve=>window.__miniTest.releaseText=resolve)")
+            file_command('Import', 'Paste outline as tab')
+            click('.file-trigger')
+            click('.file-actions [aria-label="New workspace"]')
+            wait_for(lambda: script("return !document.querySelector('.quick-save:disabled')"), 'new workspace before clipboard response')
+            script("window.__miniTest.releaseText('# Stale outline'); delete window.__miniTest.pendingText")
+            wait_for(lambda: script("return document.querySelector('[role=alert]')?.textContent.includes('paste the outline again')"), 'stale clipboard rejected')
+            assert values() == ['Central Topic'] and not script("return !!document.querySelector('.tab-dirty')")
+            click('[role=alert] button')
+
+            script("document.querySelector('.tab-open').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))")
+            keys('.tab-rename', '\ue009a\ue000Plan\ue007')
+            script("window.__miniTest.clipboardText='# New outline'")
+            file_command('Import', 'Paste outline as tab')
+            wait_for(lambda: values() == ['New outline'], 'pasted outline in separate tab')
+            assert script("return [...document.querySelectorAll('.tab-open')].map(el=>el.textContent)") == ['Plan', 'New outline']
+            script("window.addEventListener('pagehide', () => sessionStorage.removeItem('recovery'), {once:true})")
+            request(api + '/refresh', {})
+            wait_for(lambda: values(), 'fresh map after clipboard tests')
+
+            launched = {"Ok": {"name": "reference.minimap", "contents": base64.b64encode((ROOT / 'tests/fixtures/reference.minimap').read_bytes()).decode()}}
+            wait_for(lambda: script("return !!__miniTest.launchListener && !document.querySelector('.quick-save:disabled')"), 'launch listener ready')
+            edit_metadata('Topic link')
+            script('''__miniTest.launches.push(new Promise(resolve=>__miniTest.releaseFile=resolve), {Err:'next queued file'});
+              __miniTest.launchListener()''')
+            wait_for(lambda: script("return __miniTest.launches.length===1"), 'launch read started')
+            keys(url, 'not a url')
+            script("__miniTest.releaseFile(arguments[0])", launched)
+            wait_for(lambda: script("return !!document.querySelector('.inspector-error')"), 'invalid link during launch')
+            assert values() == ['Central Topic'] and script("return __miniTest.launches.length===1")
+            press_key('\ue00c')
+            wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == 'Second tab', 'dequeued file resumes after cancelling the draft')
+            wait_for(lambda: script("return document.querySelector('[role=alert]')?.textContent.includes('next queued file')"), 'later launches drain in order')
+            assert script("return document.querySelectorAll('.tab').length===2 && !__miniTest.errors.length")
+            request(api + '/refresh', {})
+            wait_for(lambda: values() == ['Central Topic'], 'fresh map after delayed launch')
+
             def canvas_center_point():
                 return script("""const map=document.querySelector('.map'), bounds=map.getBoundingClientRect(),
                   viewport=document.querySelector('.canvas').getBoundingClientRect(), zoom=Number(map.dataset.zoom);
@@ -181,8 +364,8 @@ def run():
                 wait_for(lambda: script("return document.querySelector('.map').dataset.zoom") == '1', 'centered zoom out')
                 assert all(abs(a-b) < 0.1 for a, b in zip(canvas_center_point(), center_point)), ('zoom out anchor', tall)
             script("document.querySelector('.map').style.removeProperty('min-height')")
-            assert script("return getComputedStyle(document.querySelector('.canvas')).backgroundColor") == 'rgb(255, 255, 255)'
-            assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), svg=new DOMParser().parseFromString(makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg,'image/svg+xml'); done(svg.querySelectorAll('g')[1].querySelector('rect').getAttribute('stroke-width'));});", "args": []}) == '6'
+            assert script("return getComputedStyle(document.querySelector('.canvas')).backgroundColor") == 'rgb(250, 250, 250)'
+            assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), svg=new DOMParser().parseFromString(makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg,'image/svg+xml'); done(Number(svg.querySelectorAll('g')[1].querySelector('rect').getAttribute('stroke-width')) === parseFloat(getComputedStyle(m.querySelector('.root-node')).borderTopWidth));});", "args": []})
             wait_for(lambda: script("return !!window.__miniTest.close"), 'close guard')
             script("document.querySelector('.tab-open').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))")
             wait_for(lambda: script("return !!document.querySelector('.tab-rename')"), 'tab rename before close')
@@ -219,12 +402,32 @@ def run():
             click('.file-trigger')
             assert script("return getComputedStyle(document.querySelector('.file-panel')).animationName") == 'none'
             motion("no-preference")
-            click('.export-trigger')
+            assert not script("return !!document.querySelector('.top-chrome [aria-label=Export]')")
+            hover('.import-trigger')
+            wait_for(lambda: script("return !!document.querySelector('.import-panel')"), 'hover opens import')
+            hover('.import-panel [aria-label="Copy AI prompt"]', duration=220, pause=300)
+            assert script("return !!document.querySelector('.import-panel')"), 'diagonal movement into submenu keeps it open'
+            hover('.file-actions [aria-label="Save As…"]')
+            wait_for(lambda: script("return !!document.querySelector('.import-trigger[aria-expanded=false]') && !document.querySelector('.file-submenu')"), 'hovering Save As closes only the submenu')
+            click('.file-actions [aria-label=Import]')
+            assert script("return [...document.querySelectorAll('.import-panel button')].map(b=>b.getAttribute('aria-label'))") == ['Import as tabs…', 'Import XMind…', 'Paste outline as tab', 'Copy AI prompt']
+            press_key('\ue012')  # left
+            assert script("return document.activeElement.matches('[aria-label=Import][aria-expanded=false]')")
+            press_key('\ue015')  # down
+            press_key('\ue014')  # right
             assert script("return getComputedStyle(document.querySelector('.export-panel')).animationName") == 'none'
-            assert script("return document.querySelectorAll('.workspace-panel').length === 1 && !document.querySelector('.file-panel')")
+            assert script("return document.querySelectorAll('.workspace-panel').length === 1 && document.activeElement.matches('.file-panel .export-panel [aria-label=PNG]')")
             assert script("return [...document.querySelectorAll('.export-panel h3')].map(h=>h.textContent)") == ['Current tab','All tabs']
+            hover('.file-actions [aria-label=Save]')
+            wait_for(lambda: script("return document.activeElement.matches('.export-trigger[aria-expanded=false]')"), 'mouse closes keyboard-opened export without first crossing it')
+            press_key('\ue014')
+            press_key('\ue013')
+            assert script("return document.activeElement.getAttribute('aria-label')") == 'XMind'
+            press_key('\ue015')
             press_key('\ue015')
             assert script("return document.activeElement.getAttribute('aria-label')") == 'SVG'
+            press_key('\ue00c')
+            assert script("return document.activeElement.matches('[aria-label=Export][aria-expanded=false]') && !document.querySelector('.file-submenu')")
             press_key('\ue00c')
             assert not script("return !!document.querySelector('.workspace-panel')")
             assert not script("return !!document.querySelector('.save-trigger,.bottom-bar [role=switch]')")
@@ -298,14 +501,14 @@ def run():
             assert values() == ["Root 中文", "Alpha", "Beta"], values()
             wait_for(lambda: script("return (document.querySelector('.branch-layer path')?.getAttribute('d')?.match(/Q/g)||[]).length") == 2, 'Branch curves')
             assert script("return getComputedStyle(document.querySelector('.branch'), '::before').display") == 'none'
-            assert abs(float(script("return parseFloat(getComputedStyle(document.querySelector('.branch-layer path')).strokeWidth)")) - 4 / 3) < .01
+            assert abs(float(script("return parseFloat(getComputedStyle(document.querySelector('.branch-layer path')).strokeWidth)")) - 1.5) < .01
             assert request(api + '/execute/async', {"script": """const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{
               const m=document.querySelector('.map'), raw=makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg;
               const holder=document.createElement('div'); holder.style.cssText='position:fixed;left:-10000px'; holder.innerHTML=raw; document.body.appendChild(holder);
               const a=m.querySelector('.branch-layer path'), b=holder.querySelector('svg > g > path'), length=b.getTotalLength();
               const a0=a.getPointAtLength(0), b0=b.getPointAtLength(0);
               const matched=[0,.25,.5,1].every(t=>{const x=a.getPointAtLength(length*t), y=b.getPointAtLength(length*t); return Math.abs((y.x-x.x)-(b0.x-a0.x))<1 && Math.abs((y.y-x.y)-(b0.y-a0.y))<1});
-              holder.remove(); done(matched && b.getAttribute('stroke-width')==='1pt'); });""", "args": []})
+              holder.remove(); done(matched && b.getAttribute('stroke-width')===getComputedStyle(a).strokeWidth); });""", "args": []})
             keys(".node.selected textarea", "\ue009z\ue000")
             wait_for(lambda: "Beta" not in values(), "undo")
             keys(".node.selected textarea", "\ue009\ue008z\ue000")
@@ -344,17 +547,17 @@ def run():
             assert script("""const card=document.querySelector('.node-row.depth-2 > .node.selected'), canvas=document.querySelector('.canvas');
               const template=canvas.dataset.template, size=[card.offsetWidth,card.offsetHeight];
               try {
-                for(const theme of ['default','midnight']) {
+                for(const theme of ['default','slate','midnight']) {
                   canvas.dataset.template=theme;
-                  if(getComputedStyle(card).borderRadius!=='6px') return false;
+                  if(parseFloat(getComputedStyle(card).borderRadius)<=0 || getComputedStyle(card).outlineStyle==='none') return false;
                 }
                 card.classList.remove('selected');
-                return getComputedStyle(card).borderRadius==='0px' && card.offsetWidth===size[0] && card.offsetHeight===size[1];
-              } finally { canvas.dataset.template=template; card.classList.add('selected'); }"""), 'rounded selection in both themes without resizing topics'
+                return parseFloat(getComputedStyle(card).borderRadius)>0 && card.offsetWidth===size[0] && card.offsetHeight===size[1];
+              } finally { canvas.dataset.template=template; card.classList.add('selected'); }"""), 'rounded selection in all themes without resizing topics'
             assert script("return window.__nodeMotionCalls") > 0, 'ordinary text moves should still animate'
             wait_for(lambda: script("""const p=document.querySelector('.branch-layer path'), a=[...document.querySelectorAll('.node')].find(el=>el.querySelector('textarea')?.value==='Alpha');
               const m=document.querySelector('.map'), z=Number(m.dataset.zoom), r=a.getBoundingClientRect(), origin=m.getBoundingClientRect(), end=p.getPointAtLength(p.getTotalLength());
-              return Math.abs(end.x-(r.left-origin.left)/z)<2 && Math.abs(end.y-(r.bottom-origin.top)/z+parseFloat(getComputedStyle(a).borderBottomWidth)/2)<2;"""), 'curve follows the moved topic')
+              return Math.abs(end.x-(r.left-origin.left)/z)<2 && Math.abs(end.y-(r.top+r.height/2-origin.top)/z)<2;"""), 'curve follows the moved topic')
             wait_for(lambda: not script("return document.querySelector('.map').getAnimations({subtree:true}).some(a=>a.id==='node-move' && a.playState==='running')"), 'topic movement settles')
             previous_end = script("const p=document.querySelector('.branch-layer path'); return p.getPointAtLength(p.getTotalLength()).x")
             script("""const card=[...document.querySelectorAll('.node')].find(el=>el.querySelector('textarea')?.value==='Alpha');
@@ -362,14 +565,13 @@ def run():
               window.__branchMotion.id='node-move'; document.querySelector('.map').dispatchEvent(new Event('floatingmove'));""")
             wait_for(lambda: script("""const p=document.querySelector('.branch-layer path'), a=[...document.querySelectorAll('.node')].find(el=>el.querySelector('textarea')?.value==='Alpha');
               const m=document.querySelector('.map'), z=Number(m.dataset.zoom), r=a.getBoundingClientRect(), origin=m.getBoundingClientRect(), end=p.getPointAtLength(p.getTotalLength());
-              return Math.abs(end.x-arguments[0])>4 && Math.abs(end.x-(r.left-origin.left)/z)<2 && Math.abs(end.y-(r.bottom-origin.top)/z+parseFloat(getComputedStyle(a).borderBottomWidth)/2)<2;""", previous_end), 'curve follows an animating topic')
+              return Math.abs(end.x-arguments[0])>4 && Math.abs(end.x-(r.left-origin.left)/z)<2 && Math.abs(end.y-(r.top+r.height/2-origin.top)/z)<2;""", previous_end), 'curve follows an animating topic')
             script("window.__branchMotion.cancel(); document.querySelector('.map').dispatchEvent(new Event('floatingmove'))")
             styles = script("""const card = name => [...document.querySelectorAll('.node')].find(el => el.querySelector('textarea')?.value === name);
               return ['Root 中文', 'Beta', 'Alpha'].map(name => { const s=getComputedStyle(card(name)); return [s.borderTopWidth, s.borderBottomWidth, s.backgroundColor, s.fontSize]; });""")
-            assert styles[0][:3] == ['6px', '6px', 'rgb(220, 230, 242)'], styles
-            assert styles[1][:3] == ['2px', '2px', 'rgb(220, 230, 242)'], styles
-            assert styles[2][:3] == ['0px', '4px', 'rgba(0, 0, 0, 0)'], styles
-            assert [item[3] for item in styles] == ['24px', '17px', '13px'], styles
+            assert all(top == bottom and float(top[:-2]) > 0 for top, bottom, _, _ in styles), styles
+            assert [item[2] for item in styles] == ['rgb(24, 24, 27)', 'rgb(255, 255, 255)', 'rgb(244, 244, 245)'], styles
+            assert [item[3] for item in styles] == ['22px', '16px', '13.5px'], styles
             keys(".node.selected textarea", "\ue009z\ue000")
             wait_for(lambda: parent_of("Alpha") == "Root 中文", "undoing a drag")
 
@@ -409,7 +611,7 @@ def run():
                 {"type":"pointerMove","duration":0,"x":point[0],"y":point[1]},{"type":"pointerDown","button":0},
                 {"type":"pointerMove","duration":350,"x":50,"y":script('return window.innerHeight-80')},{"type":"pointerUp","button":0}]}]})
             wait_for(lambda: script("return document.querySelectorAll('.floating-topic').length") == 2, 'dragged both selected topics')
-            assert script("const s=getComputedStyle(document.querySelector('.floating-topic .root-node')); return [s.backgroundColor,s.color,s.borderTopWidth,s.fontSize]") == ['rgb(54, 116, 186)', 'rgb(255, 255, 255)', '0px', '17px']
+            assert script("const s=getComputedStyle(document.querySelector('.floating-topic .root-node')); return [s.backgroundColor,s.color,parseFloat(s.borderTopWidth)>0,s.fontSize]") == ['rgb(49, 46, 129)', 'rgb(255, 255, 255)', True, '16px']
             script("window.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))")
             wait_for(lambda: not script("return !!document.querySelector('.floating-topic')") and len(values()) == 3, 'undo group drag')
 
@@ -424,7 +626,7 @@ def run():
             assert not script("return !!document.querySelector('.context .context-section, .context select')")
             script("[...document.querySelectorAll('.context-actions button')].find(el=>el.textContent.includes('Add summary')).click()")
             wait_for(lambda: script("return !!document.querySelector('.summary-node textarea')"), 'summary bracket')
-            assert script("const s=getComputedStyle(document.querySelector('.summary-node > .node-row > .node')), b=getComputedStyle(document.querySelector('.summary-bracket')); return [s.backgroundColor,s.color,b.borderRightColor,b.borderRightWidth]") == ['rgb(99, 123, 50)', 'rgb(255, 255, 255)', 'rgb(133, 156, 86)', '6px']
+            assert script("const s=getComputedStyle(document.querySelector('.summary-node > .node-row > .node')), b=getComputedStyle(document.querySelector('.summary-bracket')); return [s.backgroundColor,s.color,b.borderRightColor,parseFloat(b.borderRightWidth)>0]") == ['rgb(15, 118, 110)', 'rgb(255, 255, 255)', 'rgb(20, 184, 166)', True]
             keys('.summary-node textarea', '\ue009a\ue000Project summary')
             wait_for(lambda: script("return document.querySelector('.summary-node textarea').value") == 'Project summary', 'summary editing')
             assert script("return document.querySelector('.summary-node > .node-row').classList.contains('depth-1')")
@@ -482,7 +684,7 @@ def run():
             assert script("return getComputedStyle(document.querySelector('.summary-node .node')).animationName") == 'summary-delete-preview'
             assert script("return getComputedStyle(document.querySelector('.summary-bracket')).filter") != 'none'
             assert script("return [...document.querySelectorAll('.node')].filter(n=>['Alpha','Beta'].includes(n.querySelector('textarea')?.value)).map(n=>getComputedStyle(n).outlineColor)") == ordinary_outlines
-            assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), raw=makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg, svg=new DOMParser().parseFromString(raw,'image/svg+xml'); done(raw.includes('Project summary') && raw.includes('Summary child') && [...svg.querySelectorAll('path')].some(p=>p.getAttribute('stroke')==='rgb(133, 156, 86)' && p.getAttribute('stroke-width')==='6'));});", "args": []})
+            assert request(api + '/execute/async', {"script": "const done=arguments[arguments.length-1]; import('/src/export.ts').then(({makeSvg})=>{const m=document.querySelector('.map'), raw=makeSvg(m,document.querySelector('.canvas'),Number(m.dataset.zoom)).svg, svg=new DOMParser().parseFromString(raw,'image/svg+xml'); done(raw.includes('Project summary') && raw.includes('Summary child') && [...svg.querySelectorAll('path')].some(p=>p.getAttribute('stroke')==='rgb(20, 184, 166)' && Number(p.getAttribute('stroke-width'))===parseFloat(getComputedStyle(m.querySelector('.summary-bracket')).borderRightWidth)));});", "args": []})
             request(api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": [
                 {"type": "pointerMove", "duration": 0, "x": 20, "y": 80}]}]})
             wait_for(lambda: script("return document.querySelector('.summary-node .node').getAnimations().every(a=>a.playState!=='running')"), 'summary preview clears')
@@ -603,7 +805,7 @@ def run():
             click('[aria-label="Zoom In"]')
             assert script("return document.querySelector('.zoom-controls output').textContent") == "110%"
             script("const el = [...document.querySelectorAll('.node textarea')].find(x => x.value === 'Alpha').closest('.node'); el.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:300, clientY:300}))")
-            click('.context-actions button:first-child')
+            script("[...document.querySelectorAll('.context-actions button')].find(el=>el.textContent.includes('Create connection')).click()")
             script("const el = [...document.querySelectorAll('.node textarea')].find(x => x.value === 'Beta').closest('.node'); el.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0}))")
             wait_for(lambda: script("return !!document.querySelector('.relation-hit')"), 'connection')
             script("document.querySelector('.relation-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))")
@@ -793,8 +995,8 @@ def run():
             assert script("return document.querySelector('.settings-dialog').open && !document.querySelector('.settings-choice[open]')")
             day_geometry = script("return [...document.querySelectorAll('.node')].map(n=>{const s=getComputedStyle(n); return [s.padding,s.borderTopWidth,s.borderBottomWidth,s.borderRadius,s.fontSize,s.fontWeight,n.offsetWidth,n.offsetHeight]})")
             click('.settings-choice summary[aria-label="Theme"]')
-            assert script("return [...document.querySelectorAll('.settings-choice[open] .settings-options button')].map(button=>button.firstChild.textContent.trim())") == ['Default', 'Midnight']
-            click('.settings-choice[open] .settings-options button:nth-child(2)')
+            assert script("return [...document.querySelectorAll('.settings-choice[open] .settings-options button')].map(button=>button.firstChild.textContent.trim())") == ['Default', 'Slate', 'Midnight']
+            click('.settings-choice[open] .settings-options button:nth-child(3)')
             wait_for(lambda: script("return document.querySelector('main').dataset.theme") == "midnight", "theme switch")
             assert script("return [...document.querySelectorAll('.node')].map(n=>{const s=getComputedStyle(n); return [s.padding,s.borderTopWidth,s.borderBottomWidth,s.borderRadius,s.fontSize,s.fontWeight,n.offsetWidth,n.offsetHeight]})") == day_geometry
             assert script("return getComputedStyle(document.querySelector('.canvas')).backgroundColor") == 'rgb(13, 16, 28)'
@@ -811,7 +1013,7 @@ def run():
             wait_for(lambda: script("return document.documentElement.lang") == "zh-CN", "Chinese language")
             click('.settings-nav [data-section="Appearance"]')
             click('.settings-choice summary[aria-label="主题"]')
-            assert script("return [...document.querySelectorAll('.settings-choice[open] .settings-options button')].map(button=>button.firstChild.textContent.trim())") == ['默认', '午夜']
+            assert script("return [...document.querySelectorAll('.settings-choice[open] .settings-options button')].map(button=>button.firstChild.textContent.trim())") == ['默认', '静谧深灰', '午夜']
             click('.settings-nav [data-section="General"]')
             click('.settings-choice summary[aria-label="语言"]')
             click('.settings-choice[open] .settings-options button:nth-child(2)')
@@ -826,14 +1028,14 @@ def run():
             click('.settings-nav [data-section="Appearance"]')
             keys('input[data-setting="systemFontSize"]', '\ue011')
             keys('input[data-setting="contentFontSize"]', '\ue011')
-            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, getComputedStyle(document.querySelector('.tab-open')).fontSize]") == ['10px', '20px', '9px']
+            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, getComputedStyle(document.querySelector('.tab-open')).fontSize]") == ['10px', '18px', '9px']
             click('.settings-actions button:first-child')
             keys('input[data-setting="systemFontSize"]', '\ue014\ue014')
             keys('input[data-setting="contentFontSize"]', '\ue014')
             keys('input[data-setting="tabHeight"]', '\ue014\ue014')
             keys('input[data-setting="statusHeight"]', '\ue014\ue014')
             wait_for(lambda: script("return JSON.parse(localStorage.getItem('mini-mindmap-display') || '{}').systemFontSize") == 16, 'saved display settings')
-            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '25px', 40, 40]
+            assert script("return [getComputedStyle(document.querySelector('main')).fontSize, getComputedStyle(document.querySelector('.node')).fontSize, document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == ['16px', '23px', 40, 40]
             click('.settings-actions button:last-child')
 
             tab_width = script("return document.querySelector('.tab.active').getBoundingClientRect().width")
@@ -897,10 +1099,7 @@ def run():
                 assert [node["text"] for node in tree["children"]] == ["Alpha", "Beta"]
 
             def saved_root():
-                encoded = script("return window.__miniTest.saved")
-                with zipfile.ZipFile(BytesIO(base64.b64decode(encoded))) as archive:
-                    manifest = json.loads(archive.read("manifest.json"))
-                    return json.loads(archive.read(manifest["maps"][0]))["tree"]["text"]
+                return saved_tree()["text"]
 
             keys(editor, "\ue009a\ue000Updated 中文")
             wait_for(lambda: script("return !!document.querySelector('.tab.active .tab-dirty')"), 'edited tab indicator')
@@ -994,7 +1193,7 @@ def run():
             wait_for(lambda: script("return document.querySelector('.context .format-buttons button[title=Bold]')?.getAttribute('aria-pressed')") == 'true', 'note right-click menu')
             script("document.querySelector('main').click()")
             script("document.querySelector('.floating-topic > .node-row > .node').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:300, clientY:300}))")
-            click('.context-actions button:first-child')
+            script("[...document.querySelectorAll('.context-actions button')].find(el=>el.textContent.includes('Create connection')).click()")
             script("const el = [...document.querySelectorAll('.node textarea')].find(x => x.value === 'Beta').closest('.node'); el.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0}))")
             wait_for(lambda: script("return document.querySelectorAll('.relation-hit').length") == 2, 'cross-topic connection')
             script("document.querySelector('.floating-topic > .node-row > .node').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:300, clientY:300}))")
@@ -1054,8 +1253,7 @@ def run():
                 assert saved_map['floatingNotes'][0]['text'] == 'Floating note text'
                 assert saved_map['floatingNotes'][0]['textStyle'] == {'color': '#c45850', 'bold': True, 'underline': True, 'size': 18}
             for format_name, label in [('md', 'Markdown'), ('svg', 'SVG')]:
-                click('.export-trigger')
-                click(f'.export-panel [aria-label="{label}"]')
+                file_command('Export', label)
                 wait_for(lambda: script("return window.__miniTest.exports.some(item => item.format === arguments[0])", format_name), f'{format_name} export')
                 data = script("return window.__miniTest.exports.find(item => item.format === arguments[0]).data", format_name)
                 assert all(text in data for text in ['Free Topic', 'Free Child', 'Floating note text'])
@@ -1063,13 +1261,11 @@ def run():
                     assert '<u>**Floating note text**</u>' in data
                 else:
                     assert 'font-weight="700"' in data and 'text-decoration="underline"' in data
-            click('.export-trigger')
-            click('.export-panel [aria-label="PNG"]')
+            file_command('Export', 'PNG')
             wait_for(lambda: script("return window.__miniTest.exports.some(item => item.format === 'png')"), 'PNG export')
             png = base64.b64decode(script("return window.__miniTest.exports.find(item => item.format === 'png').data"))
             assert png.startswith(b'\x89PNG\r\n\x1a\n')
-            click('.file-trigger')
-            click('.file-actions > button:nth-child(5)')
+            file_command('Import', 'Import as tabs…')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 2, 'reopened floating map')
             assert script("return document.querySelector('.floating-topic > .node-row > .node textarea').value") == 'Free Topic'
             assert sorted(script("return [...document.querySelectorAll('.floating-topic textarea')].map(el => el.value)")) == ['Free Child', 'Free Topic']
@@ -1089,8 +1285,7 @@ def run():
             long_text = '\n'.join('Line %03d ' % i + 'x' * 100 + ' TAIL-%03d' % i for i in range(120)) + '\nFINAL-PAGE-MARKER'
             script("const el = document.querySelector('.node.selected textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, arguments[0]); el.dispatchEvent(new Event('input', {bubbles:true}));", long_text)
             wait_for(lambda: any('FINAL-PAGE-MARKER' in value for value in values()), 'long topic')
-            click('.export-trigger')
-            click('.export-panel [aria-label="PDF"]')
+            file_command('Export', 'PDF')
             wait_for(lambda: script("return !!window.__miniTest.printed"), 'PDF print request')
             assert script("return document.querySelectorAll('.print-section').length") == 4
             assert script("return !!document.querySelector('.print-single-column .print-level')")
@@ -1133,14 +1328,14 @@ def run():
             click('.close-tab-actions .confirm-action')
             wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == 'Unsaved exit', 'restored recovery draft')
             assert script("return !!document.querySelector('.tab.active .tab-dirty')")
-            wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '25px', 'restored display settings')
+            wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '23px', 'restored display settings')
             assert script("return getComputedStyle(document.querySelector('main')).fontSize") == '16px'
             assert script("return [document.querySelector('.tab').getBoundingClientRect().height, document.querySelector('.bottom-bar').getBoundingClientRect().height]") == [40, 40]
             script("localStorage.setItem('mini-mindmap-display', JSON.stringify({systemFontSize: 17, contentFontSize: 17, tabHeight: 25, statusHeight: 23}))")
             request(api + '/refresh', {})
             wait_for(lambda: script("return document.querySelector('#confirm-title')?.textContent") == 'Recover unsaved work?', 'recovery prompt after restart')
             click('.close-tab-actions button:first-child')
-            wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '27px', 'saved font preference')
+            wait_for(lambda: script("return document.querySelector('.node') && getComputedStyle(document.querySelector('.node')).fontSize") == '25px', 'saved font preference')
             assert script("return getComputedStyle(document.querySelector('main')).fontSize") == '17px'
             script("sessionStorage.setItem('recovery', '{broken')")
             request(api + '/refresh', {})
@@ -1171,33 +1366,32 @@ def run():
             click('.root-node + .collapse')
             wait_for(lambda: script("return document.querySelector('.root-node + .collapse')?.getAttribute('aria-expanded')") == 'true', 'expanded topic again')
             keys('.node-row.depth-1 textarea', '\ue004')
-            wait_for(lambda: script("return !!document.querySelector('.node-row.depth-2 > .node')"), 'underlined topic')
+            wait_for(lambda: script("return !!document.querySelector('.node-row.depth-2 > .node')"), 'nested topic')
             wait_for(lambda: script("return !!document.querySelector('.node-row.depth-2').style.getPropertyValue('--connector-offset')"), 'connector alignment')
-            assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 > .node')).paddingBottom") == '2px'
+            assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 > .node')).paddingBottom") == '5px'
             alignment = """const row=document.querySelector('.node-row.depth-2'), card=row.querySelector(':scope > .node'), map=document.querySelector('.map');
               const zoom=parseFloat(map.dataset.zoom) || 1, path=map.querySelector('.branch-layer path'), end=path.getPointAtLength(path.getTotalLength());
-              return Math.abs(map.getBoundingClientRect().top + end.y*zoom - (card.getBoundingClientRect().bottom-parseFloat(getComputedStyle(card).borderBottomWidth)*zoom/2));"""
-            wait_for(lambda: script(alignment) < 1.5, 'curve aligns with the topic underline')
+              return Math.abs(map.getBoundingClientRect().top + end.y*zoom - (card.getBoundingClientRect().top+card.getBoundingClientRect().height/2));"""
+            wait_for(lambda: script(alignment) < 1.5, 'curve aligns with the topic center')
             script("document.querySelector('.node-row.depth-2 > .node').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX:300, clientY:300}))")
             click('.context .format-buttons button[title="Underline"]')
             wait_for(lambda: script("return getComputedStyle(document.querySelector('.node-row.depth-2 textarea')).textDecorationLine") == 'underline', 'topic text underline')
-            assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 > .node')).borderBottomWidth") == '4px'
+            assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 > .node')).borderBottomWidth") == '1px'
             assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 textarea')).textUnderlineOffset") == '1px'
-            original_offset = script("return document.querySelector('.node-row.depth-2').style.getPropertyValue('--connector-offset')")
+            original_height = script("return document.querySelector('.node-row.depth-2 > .node').offsetHeight")
             keys('.node-row.depth-2 textarea', '\ue008\ue007\ue000Second line')
-            wait_for(lambda: script("return document.querySelector('.node-row.depth-2').style.getPropertyValue('--connector-offset')") != original_offset, 'multiline connector realignment')
+            wait_for(lambda: script("return document.querySelector('.node-row.depth-2 > .node').offsetHeight") > original_height and script(alignment) < 1.5, 'multiline connector realignment')
             svg_count = script("return window.__miniTest.exports.filter(item => item.format === 'svg').length")
-            click('.export-trigger')
-            click('.export-panel [aria-label="SVG"]')
+            file_command('Export', 'SVG')
             wait_for(lambda: script("return window.__miniTest.exports.filter(item => item.format === 'svg').length") > svg_count, 'updated SVG export')
             gap_error = script("""const source=document.querySelector('.node-row.depth-2 > .node'), input=source.querySelector('textarea');
               const measure=source.querySelector('.node-text-measure'), range=document.createRange(); range.selectNodeContents(measure);
-              const nativeGap=source.getBoundingClientRect().bottom-parseFloat(getComputedStyle(source).borderBottomWidth)/2-range.getBoundingClientRect().top;
+              const nativeGap=source.getBoundingClientRect().bottom-range.getBoundingClientRect().top;
               const holder=document.createElement('div'); holder.style.cssText='position:fixed;left:-10000px;top:0';
               holder.innerHTML=window.__miniTest.exports.filter(item=>item.format==='svg').at(-1).data; document.body.appendChild(holder);
               const svg=holder.querySelector('svg'), text=[...svg.querySelectorAll('text')].find(el=>el.querySelector('tspan')?.textContent===input.value.split('\\n')[0]);
               const line=text?.previousElementSibling;
-              const result=line?.tagName.toLowerCase()==='line' ? Math.abs((line.getBoundingClientRect().top-text.getBoundingClientRect().top)-nativeGap) : 999;
+              const result=line?.tagName.toLowerCase()==='rect' ? Math.abs((line.getBoundingClientRect().bottom-text.getBoundingClientRect().top)-nativeGap) : 999;
               holder.remove(); return result;""")
             assert gap_error < 2.5, gap_error
             for language, native_name, title, recovery_title, file_label, font_name in [
@@ -1213,17 +1407,21 @@ def run():
                 assert script("return localStorage.getItem('mini-mindmap-language')") == language
                 assert font_name in script("return getComputedStyle(document.documentElement).fontFamily")
                 click('.settings-nav [data-section="Appearance"]')
-                for index, theme in [(1, 'default'), (2, 'midnight')]:
+                for index, theme in [(1, 'default'), (2, 'slate'), (3, 'midnight')]:
                     click('.settings-choice summary')
                     click(f'.settings-choice[open] .settings-options button:nth-child({index})')
                     wait_for(lambda: script("return document.querySelector('main').dataset.theme") == theme, f'{language} {theme} theme')
                     assert script("return [...document.querySelectorAll('.settings-dialog button,.settings-dialog summary')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} settings overflow'
                 click('.settings-actions button:last-child')
-                for trigger in ['.file-trigger', '.export-trigger', '.layout-trigger']:
+                for trigger in ['.file-trigger', '.layout-trigger']:
                     click(trigger)
                     assert script("return document.querySelectorAll('.workspace-panel').length===1 && [...document.querySelectorAll('.menu-actions button')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} menu overflow'
                     if trigger == '.file-trigger':
                         assert file_label in script("return document.querySelector('.file-panel').getAttribute('aria-label')")
+                        for section in ['import', 'export']:
+                            click(f'.file-actions .{section}-trigger')
+                            assert script("return document.querySelectorAll('.file-submenu').length===1 && [...document.querySelectorAll('.file-submenu button')].every(el=>el.scrollWidth<=el.clientWidth+1)"), f'{language} {section} overflow'
+                        press_key('\ue00c')
                     press_key('\ue00c')
                 assert values() == contents, 'changing UI language translated document content'
                 wait_for(lambda: script("const raw=sessionStorage.getItem('recovery'); if(!raw) return false; const doc=JSON.parse(raw), root=doc.tree || doc.tabs[doc.active].tree, texts=[]; const walk=node=>{texts.push(node.text); node.children.forEach(walk);}; walk(root); return root.template==='midnight' && JSON.stringify(texts)===JSON.stringify(arguments[0])", contents), 'complete localized recovery snapshot')
@@ -1364,7 +1562,7 @@ def run():
             wait_for(lambda: script("return !!document.querySelector('#confirm-title')"), 'nested summary recovery')
             click('.close-tab-actions .confirm-action')
             wait_for(lambda: script("return document.querySelector('.summary-node > .depth-2')?.style.getPropertyValue('--connector-offset')") == '0px', 'filled summary connector aligns to its center')
-            assert script("const s=getComputedStyle(document.querySelector('.summary-node > .depth-2 > .node')); return [s.backgroundColor,s.color,s.borderBottomWidth]") == ['rgb(99, 123, 50)', 'rgb(255, 255, 255)', '0px']
+            assert script("const s=getComputedStyle(document.querySelector('.summary-node > .depth-2 > .node')); return [s.backgroundColor,s.color,s.borderBottomWidth]") == ['rgb(15, 118, 110)', 'rgb(255, 255, 255)', '1px']
             wait_for(lambda: script("return (document.querySelector('.branch-layer path')?.getAttribute('d')?.match(/Q/g)||[]).length") == 8, 'curves include both sides, floating topics and summary children')
             wait_for(lambda: script("const b=document.querySelector('.summary-bracket').getBoundingClientRect(), c=document.querySelector('[data-drop-key=a-child]').getBoundingClientRect(); return b.left>=c.right-1"), 'summary bracket initially encloses the wide child')
             expanded_bracket_left = script("return document.querySelector('.summary-bracket').getBoundingClientRect().left")
@@ -1410,7 +1608,7 @@ def run():
             click('.settings-trigger')
             click('.settings-nav [data-section="Appearance"]')
             click('.settings-choice summary[aria-label="Theme"]')
-            click('.settings-choice[open] .settings-options button:nth-child(2)')
+            click('.settings-choice[open] .settings-options button:nth-child(3)')
             wait_for(lambda: script("return document.querySelector('main').dataset.theme") == 'midnight', 'night theme for all topic types')
             assert script("return [...document.querySelectorAll('.node')].map(n=>{const s=getComputedStyle(n); return [s.padding,s.borderTopWidth,s.borderBottomWidth,s.borderRadius,s.fontSize,s.fontWeight,n.offsetWidth,n.offsetHeight]})") == geometry
             assert script("return getComputedStyle(document.querySelector('.node-row.depth-2 > .node')).color") == 'rgb(217, 230, 240)'
@@ -1456,13 +1654,19 @@ def run():
                 if 'fishbone' in layout:
                     assert script("return getComputedStyle(document.querySelector('.map > .node-row > .children > .branch'), '::before').display") == 'block'
 
-            launched = {"Ok": {"name": "reference.minimap", "contents": base64.b64encode((ROOT / 'tests/fixtures/reference.minimap').read_bytes()).decode()}}
             script("localStorage.setItem('mini-mindmap-auto-save', 'false'); sessionStorage.removeItem('recovery'); sessionStorage.setItem('test-launches', JSON.stringify([arguments[0]]))", launched)
             request(api + '/refresh', {})
             wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == 'Second tab', 'file opened at startup')
             assert script("return document.querySelectorAll('.tab').length") == 2
             assert script("return window.__miniTest.title") == 'Mini Mindmap · mini-mindmap-test'
             assert script("return document.querySelector('main').dataset.theme") == 'midnight'
+            edit_metadata('Topic link')
+            keys(url, '\ue009a\ue000not a url')
+            script("window.__miniTest.launches.push(arguments[0]); window.__miniTest.launchListener()", launched)
+            wait_for(lambda: script("return !!document.querySelector('.inspector-error')"), 'invalid link blocks file launch')
+            assert script("return window.__miniTest.launches.length") == 1, 'blocked launch is still queued'
+            press_key('\ue00c')
+            wait_for(lambda: script("return !window.__miniTest.launches.length && !document.querySelector('.quick-save:disabled')"), 'queued launch resumes after cancelling the draft')
             click('.tab:first-child .tab-open')
             wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == 'Reading notes 阅读笔记', 'reference document opens')
             assert script("return document.querySelector('main').dataset.theme") == 'default'
@@ -1504,8 +1708,7 @@ def run():
             click('[role=alert] button')
             xmind_tab_count = script("return document.querySelectorAll('.tab').length")
             xmind_original_title = script("return window.__miniTest.title")
-            click('.export-trigger')
-            click('.export-panel [aria-label="XMind"]')
+            file_command('Export', 'XMind')
             wait_for(lambda: script("return window.__miniTest.exports.some(item=>item.format==='xmind')"), 'XMind workspace export')
             xmind_data = script("return window.__miniTest.exports.find(item=>item.format==='xmind').data")
             with zipfile.ZipFile(BytesIO(base64.b64decode(xmind_data))) as archive:
@@ -1514,8 +1717,7 @@ def run():
                 assert 'metadata.json' in archive.namelist() and 'manifest.json' in archive.namelist()
                 assert xmind_sheets[1]['rootTopic']['title'] == 'Second tab'
             script("window.__miniTest.xmind={name:'roundtrip.xmind',contents:arguments[0]}", xmind_data)
-            click('.file-trigger')
-            click('.file-actions [aria-label="Import XMind…"]')
+            file_command('Import', 'Import XMind…')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == xmind_tab_count * 2, 'XMind sheets appended')
             assert script("return window.__miniTest.title") == xmind_original_title
             assert script("return document.querySelector('.root-node textarea').value") == 'Second tab'
@@ -1537,8 +1739,7 @@ def run():
                 archive.writestr('attachments/pixel.png', base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg=='))
             legacy_data = base64.b64encode(legacy_buffer.getvalue()).decode()
             script("window.__miniTest.xmind={name:'legacy.xmind',contents:arguments[0]}", legacy_data)
-            click('.file-trigger')
-            click('.file-actions [aria-label="Import XMind…"]')
+            file_command('Import', 'Import XMind…')
             wait_for(lambda: script("return document.querySelector('.root-node textarea')?.value") == '旧版 XML 🌱', 'XMind 8 XML import')
             assert script("return document.querySelectorAll('.summary-group').length") == 1
             assert script("return document.querySelector('.floating-topic textarea').value") == 'Independent XML'
@@ -1677,6 +1878,10 @@ def run():
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 1, 'view change alone leaves file clean')
             script("window.__miniTest.recent=['/notes/Spring.minimap','/notes/Winter.minimap']")
             click('.file-trigger')
+            click('.export-trigger')
+            assert script("return document.activeElement.matches('.export-panel button')")
+            hover('.recent-entry button')
+            wait_for(lambda: script("return document.activeElement.matches('.export-trigger') && !document.querySelector('.file-submenu')"), 'hovering recent files closes clicked export and restores keyboard focus')
             click('.recent-entry button:last-child')
             assert script("return window.__miniTest.recent") == ['/notes/Winter.minimap']
             click('.recent-entry button:first-child')
@@ -1685,7 +1890,8 @@ def run():
             click('.file-trigger')
             click('.clear-recent')
             assert script("return window.__miniTest.recent") == []
-            click('.file-actions button:nth-child(5)')
+            click('.file-actions [aria-label=Import]')
+            click('.import-panel [aria-label="Import as tabs…"]')
             wait_for(lambda: script("return document.querySelectorAll('.tab').length") == 6, 'append a whole workspace')
             assert script("return document.querySelector('.file-trigger span').textContent") == 'Winter'
             assert shortcut('z')
@@ -1732,7 +1938,18 @@ def run():
 
             request(api + '/goog/cdp/execute', {"cmd": "Emulation.setDeviceMetricsOverride",
                 "params": {"width": 640, "height": 480, "deviceScaleFactor": 1, "mobile": False}})
+            click('.file-trigger')
+            for section in ('import', 'export'):
+                hover(f'.file-actions .{section}-trigger')
+                wait_for(lambda: script("""const menu=document.querySelector(arguments[0]);
+                    if (!menu || document.querySelectorAll('.file-submenu').length!==1) return false;
+                    const r=menu.getBoundingClientRect();
+                    return r.left>=document.querySelector('.file-panel').getBoundingClientRect().right &&
+                      r.right<=innerWidth && r.top>=0 && r.bottom<=document.querySelector('.bottom-bar').getBoundingClientRect().top &&
+                      menu.clientWidth>=menu.scrollWidth""",
+                    f'.{section}-panel'), f'{section} submenu fits small window on hover')
             click('[aria-label="Fit Canvas"]')
+            assert not script("return !!document.querySelector('.file-panel,.file-submenu')")
             wait_for(lambda: script("""const top=document.querySelector('.top-chrome').getBoundingClientRect().bottom,
               bottom=document.querySelector('.bottom-bar').getBoundingClientRect().top;
               return [...document.querySelectorAll('.node')].every(node=>{

@@ -17,6 +17,7 @@ const icons: Record<string, string> = {
   Save: "M4 3h14l2 2v16H4z M7 3v6h9V3 M7 21v-8h10v8",
   Saved: "M4 12l5 5L20 6",
   "Save As…": "M4 3h14l2 2v16H4z M7 3v6h9V3 M8 17h8 M12 13v8",
+  Import: "M12 15V3 M8 7l4-4 4 4 M4 17v4h16v-4",
   Export: "M12 3v12 M8 11l4 4 4-4 M4 17v4h16v-4",
   "Import XMind…": "M5 3h9l5 5v13H5z M14 3v5h5 M12 10v8 M9 15l3 3 3-3",
   "Export XMind…": "M5 3h9l5 5v13H5z M14 3v5h5 M12 18v-8 M9 13l3-3 3 3",
@@ -55,9 +56,18 @@ Object.assign(icons, {
   "Add Sibling Topic": "M5 4v16 M5 8h7 M5 16h7 M17 12v8 M13 16h8",
   "Add independent topic": "M4 5h10v10H4z M18 12v8 M14 16h8",
   "Add floating note": "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
+  "Topic note": "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
+  "Topic labels":
+    "M3 11V4h7l10 10-7 7L3 11z M7.5 8.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
+  "Topic link":
+    "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5 M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5",
   "Add summary": "M4 4h4v16H4 M8 12h5 M13 8h7v8h-7z",
   "Copy PNG to clipboard":
     "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M8 17l3-3 2 2 2-2 2 3",
+  "Copy AI prompt":
+    "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M9 11h6 M9 15h4",
+  "Paste outline as tab":
+    "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M9 12h6 M12 9v6",
   "View outline": "M4 6h2 M9 6h11 M4 12h2 M9 12h11 M4 18h2 M9 18h11",
   "Logic Chart (Right)":
     "M3 10h4v4H3z M7 12h5 M12 5v14 M12 5h8 M12 12h8 M12 19h8",
@@ -217,11 +227,11 @@ export default function AppMenu({
           !["ArrowDown", "ArrowUp", "Home", "End"].includes(key)
         )
           return;
+        const level = ".workspace-panel, .file-submenu";
+        const menu = (event.target as HTMLElement).closest(level)!;
         const buttons = Array.from(
-          event.currentTarget.querySelectorAll<HTMLButtonElement>(
-            "button:enabled",
-          ),
-        );
+          menu.querySelectorAll<HTMLButtonElement>("button:enabled"),
+        ).filter((button) => button.closest(level) === menu);
         if (!buttons.length) return;
         event.preventDefault();
         const index = buttons.indexOf(event.target as HTMLButtonElement);

@@ -7,7 +7,13 @@ export function findMatches(map: MapContent, query: string) {
   const matches: string[] = [];
   if (!term) return matches;
   function visit(node: MindNode) {
-    if (node.text.toLowerCase().includes(term)) matches.push(node.key);
+    const matched =
+      node.text.toLowerCase().includes(term) ||
+      (!!node.notes && node.notes.toLowerCase().includes(term)) ||
+      (!!node.labels?.some((label) => label.toLowerCase().includes(term))) ||
+      (!!node.link?.url && node.link.url.toLowerCase().includes(term)) ||
+      (!!node.link?.label && node.link.label.toLowerCase().includes(term));
+    if (matched) matches.push(node.key);
     node.children.forEach(visit);
   }
   visit(map.tree);

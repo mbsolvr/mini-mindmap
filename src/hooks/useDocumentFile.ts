@@ -6,6 +6,7 @@ import {
   newDocument,
   parseDocument,
   serializeWorkspace,
+  suggestedSaveTitle,
   workspaceFromDocument,
 } from "../model.ts";
 import type { Workspace } from "../types.ts";
@@ -30,6 +31,8 @@ interface Options {
   pathRef: RefObject<string>;
   markTabsSaved: (workspace: Workspace) => void;
   recordHistory: (workspace: Workspace) => void;
+  commitLink?: () => boolean;
+  linkDraft?: boolean;
   confirm: (prompt: Confirmation) => Promise<boolean>;
   setStatus: Dispatch<SetStateAction<string>>;
   setError: Dispatch<SetStateAction<string>>;
@@ -52,6 +55,8 @@ export function useDocumentFile({
   confirm,
   markTabsSaved,
   recordHistory,
+  commitLink,
+  linkDraft,
 }: Options) {
   const [autoSave, setAutoSave] = useState(() => {
     try {
@@ -72,20 +77,28 @@ export function useDocumentFile({
     [epoch, setEpoch] = useState(0),
     [launchSignal, setLaunchSignal] = useState(0);
   const checkedLaunch = useRef(0);
+  const resumeLaunch = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (linkDraft || composing || !resumeLaunch.current) return;
+    resumeLaunch.current();
+    resumeLaunch.current = null;
+  }, [linkDraft, composing]);
   function working(value: boolean) {
     busyRef.current = value;
     setBusy(value);
   }
   function commitEditor() {
+    if (commitLink?.() === false) return false;
     const editor = globalThis.document?.activeElement;
     if (
       editor &&
       editor instanceof HTMLElement &&
       editor.matches(
-        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text",
+        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text, .topic-inspector textarea",
       )
     )
       flushSync(() => editor.blur());
+    return true;
   }
   const recovery = useRecovery({
     workspace,
@@ -138,7 +151,10 @@ export function useDocumentFile({
       const archive = await createArchive(contents);
       const result =
         choose || !pathRef.current
-          ? await invoke("save_as", { contents: archive })
+          ? await invoke("save_as", {
+              contents: archive,
+              title: suggestedSaveTitle(snapshot),
+            })
           : await invoke("save_current", { contents: archive });
       if (!result) return false;
       pathRef.current = result.path;
@@ -187,7 +203,7 @@ export function useDocumentFile({
     let received = false;
     try {
       if (!launched) {
-        commitEditor();
+        if (!commitEditor()) return false;
         openingRef.current = true;
       }
       let file: { name: string; contents: string } | null;
@@ -207,7 +223,12 @@ export function useDocumentFile({
       if (!file) return false;
       received = true;
       if (launched) {
-        commitEditor();
+        // The native queue already advanced. Keep the file and its pending save target together.
+        while (composingRef.current || !commitEditor()) {
+          await new Promise<void>((resolve) => {
+            resumeLaunch.current = resolve;
+          });
+        }
         openingRef.current = true;
       }
       const data = workspaceFromDocument(
@@ -262,7 +283,7 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      commitEditor();
+      if (!commitEditor()) return;
       openingRef.current = true;
       if (
         dirtyRef.current &&
@@ -307,7 +328,7 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      commitEditor();
+      if (!commitEditor()) return;
       openingRef.current = true;
       const file = await invoke("import_xmind");
       if (!file) return;
@@ -366,13 +387,15 @@ export function useDocumentFile({
       composingRef.current
     )
       return;
+    // open_launched consumes the request. Keep it queued until the draft is resolved.
+    if (linkDraft && commitLink?.() === false) return;
     checkedLaunch.current = launchSignal;
     void (async () => {
       while (await openFile("launch")) {
         // Drain requests received before the listener was ready.
       }
     })();
-  }, [launchSignal, recovery.checking, busy, composing]);
+  }, [launchSignal, recovery.checking, busy, composing, linkDraft]);
   useEffect(() => {
     if (
       !shouldAutoSave({
@@ -424,9 +447,9 @@ export function useDocumentFile({
         closing = true;
         void (async () => {
           try {
-            commitEditor();
+            const committed = commitEditor();
             if (
-              (dirtyRef.current || busyRef.current) &&
+              (!committed || dirtyRef.current || busyRef.current) &&
               !(await confirmRef.current({
                 title: "Quit Mini Mindmap?",
                 message:

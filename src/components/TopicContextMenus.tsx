@@ -8,6 +8,7 @@ interface Props {
   topic: TopicMenuContext | null;
   note: TopicMenuContext | null;
   onTopicStyle: (patch: Partial<TextStyle>) => void;
+  onTopicMetadata: (key: string, tab: "note" | "labels" | "link") => void;
   onTopicRelation: (key: string) => void;
   multipleTopics: boolean;
   onTopicSummary: () => void;
@@ -21,6 +22,7 @@ export default function TopicContextMenus({
   topic,
   note,
   onTopicStyle,
+  onTopicMetadata,
   onTopicRelation,
   multipleTopics,
   onTopicSummary,
@@ -44,6 +46,7 @@ export default function TopicContextMenus({
           isRoot={topic.key === map.tree.key}
           multiple={multipleTopics}
           onStyle={onTopicStyle}
+          onMetadata={(tab) => onTopicMetadata(topic.key, tab)}
           onRelation={() => onTopicRelation(topic.key)}
           onSummary={onTopicSummary}
           canAddSummary={canAddSummary}

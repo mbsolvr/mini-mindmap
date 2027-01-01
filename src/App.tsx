@@ -17,10 +17,14 @@ import {
   TabSwitcher,
   fileName,
 } from "./components/WorkspacePanels.tsx";
-import { LayoutMenu, ExportMenu } from "./components/WorkspaceMenu.tsx";
+import { LayoutMenu } from "./components/WorkspaceMenu.tsx";
 import TabBar from "./components/TabBar.tsx";
 import StatusBar from "./components/StatusBar.tsx";
 import TopicContextMenus from "./components/TopicContextMenus.tsx";
+import TopicMetadataInspector, {
+  type MetadataTab,
+} from "./components/TopicMetadataInspector.tsx";
+import { collectMapLabels } from "./topicMetadata.ts";
 import RelationGuide from "./components/RelationGuide.tsx";
 import RelationEditor from "./components/RelationEditor.tsx";
 import CloseTabDialog from "./components/CloseTabDialog.tsx";
@@ -31,6 +35,19 @@ import StructurePanel from "./components/StructurePanel.tsx";
 import type { NodeHandlers } from "./components/MindNode.tsx";
 import { resolveLayout } from "./layouts.ts";
 import { resolveTemplate } from "./templates.ts";
+import { aiMindmapPrompt } from "./aiPrompt.ts";
+import {
+  copyTextToClipboard,
+  readTextFromClipboard,
+  validateClipboardText,
+} from "./clipboard.ts";
+import { validateTabCount } from "./limits.ts";
+import {
+  isBlankMap,
+  outlineToMap,
+  parseMarkdownOutline,
+  parseOutlinePaste,
+} from "./markdownImport.ts";
 import {
   adjacentNode,
   handleEditorShortcut,
@@ -64,6 +81,7 @@ import { createSummary, prepareSummaryTopics } from "./summaries.ts";
 import { revealTopic } from "./search.ts";
 
 const noFloatingTopics: FloatingTopic[] = [];
+const editorSelector = "input,textarea,select,[contenteditable]";
 
 export default function App() {
   const {
@@ -114,6 +132,11 @@ export default function App() {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
   const panelRef = useRef<HTMLElement>(null);
+  const commitLinkRef = useRef<(() => boolean) | null>(null);
+  const pendingOutlinePaste = useRef<{ cancelled: boolean } | null>(null);
+  function commitLink() {
+    return commitLinkRef.current?.() ?? true;
+  }
   const toolbarRef = useRef<HTMLElement>(null);
   const layoutBefore = useRef<Map<
     string | undefined,
@@ -180,6 +203,11 @@ export default function App() {
   );
   const { confirmation, confirm, chooseConfirmation } = useConfirmation();
   const [pane, setPane] = useState("");
+  const [linkDraft, setLinkDraft] = useState(false);
+  const [metadataEditor, setMetadataEditor] = useState<{
+    key: string;
+    tab: MetadataTab;
+  } | null>(null);
   const {
     relationSource,
     setRelationSource,
@@ -219,12 +247,14 @@ export default function App() {
     working,
     setEpoch,
     toggleAutoSave,
-    save,
+    save: saveFile,
     openCopy,
     importMaps,
     newWorkspace,
     importXmind,
   } = useDocumentFile({
+    commitLink,
+    linkDraft,
     workspace,
     setWorkspace,
     workspaceRef,
@@ -249,8 +279,10 @@ export default function App() {
     },
   });
   const dirtyTabs = useMemo(
-    () => workspace.tabs.map(isTabDirty),
-    [workspace.tabs, savedVersion],
+    () => workspace.tabs.map((tab, index) =>
+      (linkDraft && index === workspace.active) || isTabDirty(tab),
+    ),
+    [workspace.tabs, workspace.active, savedVersion, linkDraft],
   );
   const doc = workspace.tabs[workspace.active];
   const summaryTopics = useMemo(
@@ -354,7 +386,8 @@ export default function App() {
       selectOne(null);
   }
   function travel(from: Workspace[], to: Workspace[]) {
-    if (busyRef.current || composingRef.current || !from.length) return;
+    if (busyRef.current || composingRef.current || !from.length || !commitLink())
+      return;
     finishMotion();
     setRelationSource(null);
     setSelectedRelation(null);
@@ -436,7 +469,7 @@ export default function App() {
     setRelationContext(null);
   }
   function openPanel(name: string) {
-    if (preview || dragRef.current || panRef.current) return;
+    if (preview || dragRef.current || panRef.current || !commitLink()) return;
     closeMenus();
     if (relationSource) cancelConnection();
     setPane(name);
@@ -459,12 +492,113 @@ export default function App() {
     else openPanel(name);
   }
   function openSettings() {
+    if (!commitLink()) return;
     closeMenus();
     setPane("");
     setSettingsOpen(true);
   }
   function startWorkspace() {
     return newWorkspace(t("Central Topic"));
+  }
+  async function copyAiPrompt() {
+    try {
+      await copyTextToClipboard(aiMindmapPrompt(language));
+      setStatus("AI prompt copied");
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }
+  function pasteOutlineIntoMap(roots: NodeData[]): boolean {
+    if (!roots.length) return false;
+    const ws = workspaceRef.current,
+      map = ws.tabs[ws.active];
+    const targetKey =
+      selected && treeForKey(map, selected) ? selected : map.tree.key;
+    const ok =
+      targetKey === map.tree.key && isBlankMap(map) && roots.length === 1
+        ? changeMap(() => ({
+            tree: {
+              ...roots[0],
+              layout: map.tree.layout,
+              template: map.tree.template,
+            },
+          }))
+        : changeTree(targetKey, (node) => ({
+            ...node,
+            collapsed: false,
+            children: [...node.children, ...roots],
+          }));
+    if (ok) {
+      selectOne(roots[0].key);
+      setStatus("Outline pasted");
+    }
+    return !!ok;
+  }
+  async function pasteOutlineAsTab() {
+    if (
+      pendingOutlinePaste.current ||
+      busyRef.current ||
+      composingRef.current ||
+      !commitLink()
+    )
+      return;
+    const request = { cancelled: false };
+    pendingOutlinePaste.current = request;
+    try {
+      const ws = workspaceRef.current;
+      const raw = await readTextFromClipboard();
+      if (
+        request.cancelled ||
+        ws !== workspaceRef.current ||
+        busyRef.current ||
+        composingRef.current
+      ) {
+        setError("The workspace changed. Please paste the outline again.");
+        return;
+      }
+      const roots = parseMarkdownOutline(raw);
+      if (!roots.length) {
+        setStatus("Copy a Markdown outline first");
+        return;
+      }
+      const nextMap = outlineToMap(
+        roots,
+        t("Imported map"),
+        resolveTemplate(ws.tabs[ws.active].tree.template),
+      );
+      const replaceBlank = ws.tabs.length === 1 && isBlankMap(ws.tabs[0]);
+      if (!replaceBlank) validateTabCount(ws.tabs.length + 1);
+      const nextWorkspace = replaceBlank
+        ? { ...ws, active: 0, tabs: [nextMap] }
+        : {
+            ...ws,
+            active: ws.tabs.length,
+            tabs: [...ws.tabs, nextMap],
+          };
+      if (commit(nextWorkspace)) {
+        closeMenus();
+        setPane("");
+        selectOne(nextMap.tree.key);
+        setStatus("Outline pasted");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      pendingOutlinePaste.current = null;
+    }
+  }
+  function openMetadata(key: string, tab: MetadataTab) {
+    if (preview || dragRef.current || panRef.current || !commitLink()) return;
+    closeMenus();
+    if (relationSource) cancelConnection();
+    selectOne(key);
+    setMetadataEditor({ key, tab });
+    setPane("metadata");
+  }
+  async function save(choose: boolean, close = false) {
+    if (!commitLink()) return;
+    if (close) setPane("");
+    await saveFile(choose);
   }
   function applyStyle(patch: Partial<NonNullable<NodeData["textStyle"]>>) {
     if (context)
@@ -524,6 +658,7 @@ export default function App() {
       });
     },
     openMenu: openNodeMenu,
+    openMetadata,
   };
   const handlerRef = useRef<NodeHandlers>(handlers);
   handlerRef.current = handlers;
@@ -546,6 +681,7 @@ export default function App() {
       preview: (...args) => handlerRef.current.preview(...args),
       link: (...args) => handlerRef.current.link(...args),
       openMenu: (...args) => handlerRef.current.openMenu(...args),
+      openMetadata: (...args) => handlerRef.current.openMetadata?.(...args),
     }),
     [],
   );
@@ -566,12 +702,54 @@ export default function App() {
     undo: () => void;
     redo: () => void;
     key: typeof handleGlobalKey;
+    paste: (event: ClipboardEvent) => void;
   }>(null);
   actions.current = {
     save,
     undo: () => travel(historyRef.current, redoRef.current),
     redo: () => travel(redoRef.current, historyRef.current),
     key: handleGlobalKey,
+    paste: (event: ClipboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        busyRef.current ||
+        composingRef.current ||
+        openingRef.current ||
+        closeTarget ||
+        confirmation ||
+        settingsOpen ||
+        preview ||
+        pane ||
+        context ||
+        noteContext ||
+        canvasContext ||
+        relationContext ||
+        dragRef.current ||
+        panRef.current ||
+        relationSource
+      )
+        return;
+      const target = event.target;
+      const active = document.activeElement;
+      if (
+        (target instanceof Element && target.closest(editorSelector)) ||
+        active?.closest(editorSelector)
+      )
+        return;
+      const text = event.clipboardData?.getData("text/plain") || "";
+      let roots: NodeData[];
+      try {
+        roots = parseOutlinePaste(validateClipboardText(text));
+      } catch (cause) {
+        event.preventDefault();
+        setError(cause instanceof Error ? cause.message : String(cause));
+        return;
+      }
+      if (roots.length) {
+        event.preventDefault();
+        pasteOutlineIntoMap(roots);
+      }
+    },
   };
   function handleGlobalKey(event: KeyboardEvent) {
     if (event.defaultPrevented || closeTarget || confirmation || settingsOpen)
@@ -613,6 +791,25 @@ export default function App() {
       }
       return;
     }
+    if (
+      modifier &&
+      event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === "v" &&
+      !(target instanceof Element && target.closest(editorSelector))
+    ) {
+      event.preventDefault();
+      if (
+        !event.repeat &&
+        !preview &&
+        !dragRef.current &&
+        !panRef.current &&
+        !openingRef.current &&
+        !relationSource
+      )
+        void pasteOutlineAsTab();
+      return;
+    }
     const command = workspaceShortcut(
       event,
       workspace.active,
@@ -632,6 +829,7 @@ export default function App() {
         openPanel("tabs");
         return;
       }
+      if (!commitLink()) return;
       if (target instanceof HTMLElement) target.blur();
       closeMenus();
       setPane("");
@@ -655,7 +853,7 @@ export default function App() {
           if (name === "File") openPanel("files");
           else if (name === "Structure" || name === "View") openPanel("layout");
           else if (name === "Settings") openSettings();
-          else {
+          else if (commitLink()) {
             closeMenus();
             setPane("");
             requestAnimationFrame(() =>
@@ -751,8 +949,15 @@ export default function App() {
     function key(event: KeyboardEvent) {
       actions.current?.key(event);
     }
+    function paste(event: ClipboardEvent) {
+      actions.current?.paste(event);
+    }
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("paste", paste);
+    };
   }, []);
   useEffect(() => {
     if (!pane) return;
@@ -768,14 +973,29 @@ export default function App() {
       if (
         event.target instanceof Element &&
         !panelRef.current?.contains(event.target) &&
-        !event.target.closest(".panel-toggle")
-      )
+        !event.target.closest("dialog, .panel-toggle, .quick-save, .topic-badge, .node-label")
+      ) {
         setPane("");
+      }
     }
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [pane]);
-  const saved = !!path && !dirtyRef.current && !pausedRef.current;
+  function guardLinkDraft(event: React.SyntheticEvent) {
+    if (
+      linkDraft &&
+      event.target instanceof Element &&
+      !panelRef.current?.contains(event.target) &&
+      !event.target.closest("dialog") &&
+      !commitLink()
+    ) {
+      // Cancelling pointerdown alone still lets the subsequent click switch tabs.
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+  const dirty = dirtyRef.current || linkDraft;
+  const saved = !!path && !dirty && !pausedRef.current;
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current!;
     function fitTools() {
@@ -809,10 +1029,32 @@ export default function App() {
     selected !== doc.tree.key &&
     !doc.floatingTopics?.some((topic) => topic.tree.key === selected) &&
     !doc.tree.summaries?.some((summary) => summary.key === selected);
+  const inspectorNode =
+    pane === "metadata" && metadataEditor
+      ? findNode(
+          treeForKey(doc, metadataEditor.key) || doc.tree,
+          metadataEditor.key,
+        )
+      : null;
+  const mapLabels = useMemo(
+    () =>
+      pane === "metadata" && metadataEditor?.tab === "labels"
+        ? collectMapLabels(doc)
+        : [],
+    [doc, pane, metadataEditor?.tab],
+  );
   return (
     <LanguageProvider value={language}>
       <main
         data-theme={theme}
+        onFocusCapture={(event) => {
+          // A new draft can exist before the workspace snapshot changes.
+          const paste = pendingOutlinePaste.current;
+          if (paste && event.target.closest(editorSelector)) paste.cancelled = true;
+        }}
+        onPointerDownCapture={guardLinkDraft}
+        onClickCapture={guardLinkDraft}
+        onContextMenuCapture={guardLinkDraft}
         style={
           {
             "--default-font-size": `${display.systemFontSize}px`,
@@ -928,6 +1170,14 @@ export default function App() {
                     node.layout === value ? node : { ...node, layout: value },
                   )
                 }
+                theme={theme}
+                onTheme={(value) =>
+                  changeTree(doc.tree.key, (node) =>
+                    node.template === value
+                      ? node
+                      : { ...node, template: value },
+                  )
+                }
                 onCollapseAll={setAllTreesCollapsed}
                 onReset={() => {
                   setZoom(1);
@@ -958,26 +1208,15 @@ export default function App() {
             />
             <span className="tool-divider" />
             <ToolButton
-              name="Export"
-              className="panel-toggle export-trigger dropdown-trigger"
-              aria-expanded={pane === "export"}
-              onClick={() => togglePanel("export")}
-            >
-              {t("Export")}
-            </ToolButton>
-            <ToolButton
               name={saved ? "Saved" : "Save"}
               aria-label={t("Save")}
               title={t("Save") + " (Ctrl+S)"}
               className={
                 "quick-save" +
-                (dirtyRef.current && !busy ? " unsaved" : saved ? " saved" : "")
+                (dirty && !busy ? " unsaved" : saved ? " saved" : "")
               }
               disabled={busy}
-              onClick={() => {
-                setPane("");
-                void save(false);
-              }}
+              onClick={() => void save(false, true)}
             >
               {t(saved ? "Saved" : "Save")}
             </ToolButton>
@@ -993,19 +1232,14 @@ export default function App() {
             onOpen={openCopy}
             onSave={save}
             onImport={importMaps}
-            onXmind={importXmind}
-          />
-        )}
-        {pane === "export" && (
-          <ExportMenu
-            panelRef={panelRef}
-            busy={busy}
-            onClose={closePane}
+            onImportXmind={importXmind}
+            onCopyPrompt={() => void copyAiPrompt()}
+            onPasteOutline={() => void pasteOutlineAsTab()}
             onImage={exportImage}
             onMarkdown={exportMarkdown}
             onPdf={exportPdf}
-            onTab={() => exportTab(workspace.active)}
-            onXmind={exportXmind}
+            onExportTab={() => exportTab(workspace.active)}
+            onExportXmind={exportXmind}
           />
         )}
         {pane === "tabs" && (
@@ -1023,6 +1257,59 @@ export default function App() {
             panelRef={panelRef}
             map={doc}
             onLocate={(key) => selectResult(key, true)}
+            onClose={closePane}
+          />
+        )}
+        {pane === "metadata" && metadataEditor && inspectorNode && (
+          <TopicMetadataInspector
+            key={inspectorNode.key}
+            panelRef={panelRef}
+            commitLinkRef={commitLinkRef}
+            onLinkDraft={setLinkDraft}
+            node={inspectorNode}
+            tab={metadataEditor.tab}
+            existingLabels={mapLabels}
+            onTabChange={(tab) =>
+              setMetadataEditor((current) =>
+                current ? { ...current, tab } : null,
+              )
+            }
+            onSaveNote={(notes, record) =>
+              changeTree(inspectorNode.key, (node) => {
+                if (node.notes === notes) return node;
+                if (notes === undefined) {
+                  const { notes: _removed, ...rest } = node;
+                  return rest;
+                }
+                return { ...node, notes };
+              }, record)
+            }
+            onChangeLabels={(labels) =>
+              changeTree(inspectorNode.key, (node) => {
+                if (node.labels === labels) return node;
+                if (!labels?.length) {
+                  const { labels: _removed, ...rest } = node;
+                  return rest;
+                }
+                return { ...node, labels };
+              })
+            }
+            onSaveLink={(link) =>
+              changeTree(inspectorNode.key, (node) => {
+                if (node.link?.url === link?.url && node.link?.label === link?.label)
+                  return node;
+                if (!link) {
+                  const { link: _removed, ...rest } = node;
+                  return rest;
+                }
+                return { ...node, link };
+              })
+            }
+            onOpenLink={(url) => handlers.link(url)}
+            onComposition={(value) => {
+              composingRef.current = value;
+              setComposing(value);
+            }}
             onClose={closePane}
           />
         )}
@@ -1139,10 +1426,10 @@ export default function App() {
           )
         )}
         <StatusBar
-          status={relationSource ? status : visibleStatus}
+          status={linkDraft ? "Unsaved link" : relationSource ? status : visibleStatus}
           urgentStatus={!!relationSource}
           path={path}
-          dirty={dirtyRef.current}
+          dirty={dirty}
           paused={pausedRef.current}
           zoom={zoom}
           onFit={fitCanvas}
@@ -1244,6 +1531,7 @@ export default function App() {
           topic={context}
           note={noteContext}
           onTopicStyle={applyStyle}
+          onTopicMetadata={openMetadata}
           onTopicRelation={(key) => {
             setContext(null);
             startRelation(key);

@@ -10,9 +10,11 @@
 }
 .node {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   position: relative;
-  gap: 8px;
+  gap: 5px;
   border: 1px solid #505050;
   border-radius: 6px;
   background: #262626;
@@ -20,8 +22,14 @@
   min-height: 36px;
 }
 .root-node {
+  align-items: center;
   background: #30302f;
   font-weight: 650;
+}
+.node-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 .node.selected {
   outline: 2px solid #809c99;
@@ -38,9 +46,63 @@
   font-size: 12px;
   color: #999;
 }
-.open-link {
-  font-size: 16px;
-  padding: 2px;
+.open-link,
+.topic-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.open-link:hover,
+.topic-badge:hover {
+  opacity: 1;
+}
+.topic-badge svg {
+  width: 14px;
+  height: 14px;
+}
+.node-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 280px;
+  margin-top: 2px;
+}
+.node-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 2px 7px 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--tag-border, #c7d2fe);
+  background: var(--tag-bg, #eef2ff);
+  color: var(--tag-text, #3730a3);
+  font-size: max(10px, calc(var(--content-font-size, 14px) - 3px));
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: normal;
+}
+.node-label-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tag-dot, #4f46e5);
+}
+.node-label-text {
+  min-width: 0;
 }
 /* Lines meet at the centre of each branch, including branches with subtrees. */
 .children {

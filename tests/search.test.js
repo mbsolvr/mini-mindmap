@@ -41,3 +41,35 @@ test("locating a hidden summary child reveals one member and preserves other bra
   const alreadyVisible = revealTopic(doc, "child", new Set(["s"]));
   assert.equal(alreadyVisible.tree, doc.tree);
 });
+
+test("find matches topic notes, labels and links without duplicate keys", () => {
+  const doc = {
+    tree: {
+      key: "root",
+      text: "Roadmap",
+      notes: "Architecture details",
+      labels: ["P0", "Architecture"],
+      children: [
+        {
+          key: "a",
+          text: "Task A",
+          collapsed: true,
+          children: [
+            {
+              key: "b",
+              text: "Deep item",
+              labels: ["后端"],
+              link: { url: "https://docs.example.com/spec", label: "Design Doc" },
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  assert.deepEqual(findMatches(doc, "architecture"), ["root"]);
+  assert.deepEqual(findMatches(doc, "p0"), ["root"]);
+  assert.deepEqual(findMatches(doc, "后端"), ["b"]);
+  assert.deepEqual(findMatches(doc, "design doc"), ["b"]);
+  assert.deepEqual(findMatches(doc, "docs.example.com"), ["b"]);
+});

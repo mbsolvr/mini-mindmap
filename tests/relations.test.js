@@ -67,9 +67,14 @@ test("all original layouts resolve and unknown ones use the default", () => {
   assert.equal(resolveLayout("unknown"), "mindmap");
 });
 test("themes default to the standard style and preserve supported selections", () => {
-  assert.deepEqual(templates, [["default", "Default"], ["midnight", "Midnight"]]);
+  assert.deepEqual(templates, [
+    ["default", "Default"],
+    ["slate", "Slate"],
+    ["midnight", "Midnight"],
+  ]);
   assert.equal(resolveTemplate(undefined), "default");
   assert.equal(resolveTemplate("unknown"), "default");
+  assert.equal(resolveTemplate("slate"), "slate");
   assert.equal(resolveTemplate("midnight"), "midnight");
   assert.equal(resolveTemplate("default"), "default");
 });

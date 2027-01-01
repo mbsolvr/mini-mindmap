@@ -95,7 +95,11 @@ export function useWorkspace(
     if (dirtyRef.current) onUnsaved();
     return true;
   }
-  function changeTree(key: string, transform: (node: MindNode) => MindNode) {
+  function changeTree(
+    key: string,
+    transform: (node: MindNode) => MindNode,
+    record = true,
+  ) {
     const ws = workspaceRef.current,
       tab = ws.tabs[ws.active];
     const previousTree = tab.tree.summaries?.length
@@ -132,7 +136,7 @@ export function useWorkspace(
     }
     const tabs = ws.tabs.slice();
     tabs[ws.active] = next;
-    return commit({ ...ws, tabs });
+    return commit({ ...ws, tabs }, record);
   }
   function changeMap(update: (map: MapContent) => Partial<MapContent>) {
     const ws = workspaceRef.current,

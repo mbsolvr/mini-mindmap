@@ -3,6 +3,7 @@ import { useT } from "../i18n.ts";
 import { isComposingKey } from "../keyboard.ts";
 import { invoke } from "../tauri.ts";
 import type { Workspace } from "../types.ts";
+import { FileSubmenu } from "./WorkspaceMenu.tsx";
 import AppMenu, {
   MenuActions,
   MenuIcon,
@@ -33,7 +34,14 @@ export function FilePanel({
   onOpen,
   onSave,
   onImport,
-  onXmind,
+  onImportXmind,
+  onCopyPrompt,
+  onPasteOutline,
+  onImage,
+  onMarkdown,
+  onPdf,
+  onExportTab,
+  onExportXmind,
 }: PanelProps & {
   path: string;
   busy: boolean;
@@ -41,7 +49,14 @@ export function FilePanel({
   onOpen: (recent?: string) => void;
   onSave: (as: boolean) => void;
   onImport: () => void;
-  onXmind: () => void;
+  onImportXmind: () => void;
+  onCopyPrompt: () => void;
+  onPasteOutline: () => void;
+  onImage: (format: "svg" | "png") => void;
+  onMarkdown: () => void;
+  onPdf: () => void;
+  onExportTab: () => void;
+  onExportXmind: () => void;
 }) {
   const t = useT();
   const [files, setFiles] = useState<string[]>([]);
@@ -77,19 +92,50 @@ export function FilePanel({
       <div className="file-location" title={path}>
         {path || t("Save all tabs together in one file")}
       </div>
-      <MenuActions
-        className="file-actions"
-        busy={busy}
-        onClose={onClose}
-        items={[
-          ["New workspace", onNew, "Ctrl+N"],
-          ["Open…", () => onOpen(), "Ctrl+O"],
-          ["Save", () => onSave(false), "Ctrl+S"],
-          ["Save As…", () => onSave(true), "Ctrl+Shift+S"],
-          ["Import as tabs…", onImport, ".minimap"],
-          ["Import XMind…", onXmind, ".xmind"],
-        ]}
-      />
+      <div className="file-actions">
+        <MenuActions
+          busy={busy}
+          onClose={onClose}
+          items={[
+            ["New workspace", onNew, "Ctrl+N"],
+            ["Open…", () => onOpen(), "Ctrl+O"],
+            ["Save", () => onSave(false), "Ctrl+S"],
+            ["Save As…", () => onSave(true), "Ctrl+Shift+S"],
+          ]}
+        />
+        <FileSubmenu name="Import" busy={busy}>
+          <MenuActions
+            busy={busy}
+            onClose={onClose}
+            items={[
+              ["Import as tabs…", onImport, ".minimap"],
+              ["Import XMind…", onImportXmind, ".xmind"],
+              ["Paste outline as tab", onPasteOutline, "Ctrl+Shift+V"],
+              ["Copy AI prompt", onCopyPrompt],
+            ]}
+          />
+        </FileSubmenu>
+        <FileSubmenu name="Export" busy={busy}>
+          <h3>{t("Current tab")}</h3>
+          <MenuActions
+            busy={busy}
+            onClose={onClose}
+            items={[
+              ["PNG", () => onImage("png"), ".png"],
+              ["SVG", () => onImage("svg"), ".svg"],
+              ["PDF", onPdf, ".pdf"],
+              ["Markdown", onMarkdown, ".md"],
+              ["Mini Mindmap", onExportTab, ".minimap"],
+            ]}
+          />
+          <h3>{t("All tabs")}</h3>
+          <MenuActions
+            busy={busy}
+            onClose={onClose}
+            items={[["XMind", onExportXmind, ".xmind"]]}
+          />
+        </FileSubmenu>
+      </div>
       <div className="panel-heading">
         <MenuIcon name="Recent files" />
         <strong>{t("Recent files")}</strong>

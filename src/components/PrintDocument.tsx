@@ -13,15 +13,29 @@ const colors = [
   "#7d5ba6",
 ];
 
-function Content({ node }: { node: MindNode }) {
+function TopicNote({ node }: { node: MindNode }) {
+  return node.notes?.trim() ? <p className="print-note">{node.notes}</p> : null;
+}
+function Content({ node, showNote = true }: { node: MindNode; showNote?: boolean }) {
   const t = useT();
   const image = node.image?.src;
+  const labels = node.labels?.filter((label) => label.trim()) || [];
   return (
     <>
       {image && /^data:image\/(png|jpeg|gif|webp);base64,/i.test(image) && (
         <img src={image} alt={node.text || t("Topic image")} />
       )}
       <span>{node.text || (!image ? t("Untitled topic") : "")}</span>
+      {!!labels.length && (
+        <span className="print-labels">
+          {labels.map((label, index) => (
+            <span className="print-label" key={`${index}-${label}`}>
+              {label}
+            </span>
+          ))}
+        </span>
+      )}
+      {showNote && <TopicNote node={node} />}
     </>
   );
 }
@@ -76,8 +90,9 @@ export default function PrintDocument({
     <article className="print-document">
       <header className="print-head">
         <h1>
-          <Content node={tree} />
+          <Content node={tree} showNote={false} />
         </h1>
+        <TopicNote node={tree} />
         <div className="print-meta">
           <span>
             {t("Exported")} {date}
@@ -103,8 +118,9 @@ export default function PrintDocument({
           }
         >
           <h2>
-            <Content node={section} />
+            <Content node={section} showNote={false} />
           </h2>
+          <TopicNote node={section} />
           {!!section.children.length && (
             <div
               className={
@@ -115,8 +131,9 @@ export default function PrintDocument({
               {section.children.map((child) => (
                 <div className="print-subsection" key={child.key}>
                   <h3>
-                    <Content node={child} />
+                    <Content node={child} showNote={false} />
                   </h3>
+                  <TopicNote node={child} />
                   <Leaves nodes={child.children} />
                 </div>
               ))}
@@ -133,8 +150,9 @@ export default function PrintDocument({
           {floatingTopics.map((topic) => (
             <div className="print-subsection" key={topic.tree.key}>
               <h3>
-                <Content node={topic.tree} />
+                <Content node={topic.tree} showNote={false} />
               </h3>
+              <TopicNote node={topic.tree} />
               <Leaves nodes={topic.tree.children} depth={1} />
             </div>
           ))}

@@ -1,5 +1,6 @@
 import type { FloatingNote, FloatingTopic, MindNode } from "./types.ts";
 import { summaryTopicNames } from "./summaries.ts";
+import { webUrl } from "./topicMetadata.ts";
 
 function escapeText(value: string) {
   return String(value)
@@ -10,10 +11,14 @@ function escapeText(value: string) {
     .replace(/\r\n?|\n/g, "<br>");
 }
 
-function safeUrl(value: unknown) {
-  return typeof value === "string" && /^https?:\/\/[^\s<>]+$/i.test(value)
-    ? value
-    : null;
+function labelCode(raw: string) {
+  const label = raw.trim().replace(/[\r\n]+/g, " ");
+  let length = 1;
+  for (const run of label.matchAll(/`+/g))
+    length = Math.max(length, run[0].length + 1);
+  const fence = "`".repeat(length);
+  const padding = label.startsWith("`") || label.endsWith("`") ? " " : "";
+  return fence + padding + label + padding + fence;
 }
 
 function markdownUrl(url: string) {
@@ -26,7 +31,7 @@ function nodeContent(node: MindNode) {
     const source = node.image.src;
     if (
       !/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(source) &&
-      !safeUrl(source)
+      !webUrl(source)
     ) {
       throw new Error("This image format cannot be exported to Markdown");
     }
@@ -34,8 +39,8 @@ function nodeContent(node: MindNode) {
       `![${escapeText(node.image.caption || node.text || "Image")}](${markdownUrl(source)})`,
     );
   }
+  const url = webUrl(node.text);
   if (node.text) {
-    const url = safeUrl(node.text);
     let text = escapeText(node.text);
     if (url) text = `[${text}](${markdownUrl(url)})`;
     if (node.textStyle?.bold) text = `**${text}**`;
@@ -43,12 +48,25 @@ function nodeContent(node: MindNode) {
     if (node.textStyle?.underline) text = `<u>${text}</u>`;
     parts.push(text);
   }
-  const link = safeUrl(node.link?.url);
-  if (link && link !== node.text)
+  const link = webUrl(node.link?.url);
+  if (link && link !== url)
     parts.push(
       `[${escapeText(node.link?.label || link)}](${markdownUrl(link)})`,
     );
+  if (node.labels?.length)
+    parts.push(
+      node.labels
+        .filter((label) => label.trim())
+        .map(labelCode)
+        .join(" "),
+    );
   return parts.join(" ") || "Untitled topic";
+}
+
+function appendNoteLines(lines: string[], note: string | undefined, indent: string) {
+  if (!note?.trim()) return;
+  for (const line of note.replace(/\r\n?/g, "\n").split("\n"))
+    lines.push(`${indent}> ${escapeText(line)}`);
 }
 
 export function toMarkdown(
@@ -58,8 +76,14 @@ export function toMarkdown(
   t: (text: string) => string = (value) => value,
 ) {
   const lines = [`# ${nodeContent(tree)}`, ""];
+  if (tree.notes?.trim()) {
+    appendNoteLines(lines, tree.notes, "");
+    lines.push("");
+  }
   function walk(node: MindNode, depth: number) {
-    lines.push(`${"  ".repeat(depth)}- ${nodeContent(node)}`);
+    const indent = "  ".repeat(depth);
+    lines.push(`${indent}- ${nodeContent(node)}`);
+    appendNoteLines(lines, node.notes, `${indent}  `);
     node.children.forEach((child) => walk(child, depth + 1));
   }
   tree.children.forEach((child) => walk(child, 0));
@@ -67,6 +91,10 @@ export function toMarkdown(
     lines.push("", `## ${t("Independent topics")}`, "");
     floatingTopics.forEach((topic) => {
       lines.push(`### ${nodeContent(topic.tree)}`, "");
+      if (topic.tree.notes?.trim()) {
+        appendNoteLines(lines, topic.tree.notes, "");
+        lines.push("");
+      }
       topic.tree.children.forEach((child) => walk(child, 0));
       lines.push("");
     });

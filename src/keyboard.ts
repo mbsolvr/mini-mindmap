@@ -144,7 +144,7 @@ export function handleEditorShortcut(
     if (
       target instanceof HTMLElement &&
       target.matches(
-        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text",
+        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text, .topic-inspector textarea, .topic-inspector input",
       )
     ) {
       target.blur();
@@ -157,7 +157,7 @@ export function handleEditorShortcut(
     !event.altKey &&
     target instanceof Element &&
     target.matches(
-      ".tab-rename, .relation-editor, .find-bar input, .tab-switcher input",
+      ".tab-rename, .relation-editor, .find-bar input, .tab-switcher input, .topic-inspector input, .topic-inspector textarea",
     ) &&
     (event.key.toLowerCase() === "z" ||
       (!event.shiftKey && event.key.toLowerCase() === "y"))

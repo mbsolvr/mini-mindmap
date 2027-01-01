@@ -1,6 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newDocument, parseDocument, updateNode, findParent, pastedImage, serializeWorkspace, workspaceFromDocument, setAllCollapsed, moveNode, moveNodes, topLevelSelection } from "../src/model.ts";
+import { suggestedSaveTitle, newDocument, parseDocument, updateNode, findParent, pastedImage, serializeWorkspace, workspaceFromDocument, setAllCollapsed, moveNode, moveNodes, topLevelSelection } from "../src/model.ts";
+
+test("save dialogs use the active tab title, then a meaningful topic or local timestamp", () => {
+  const tabs = [newDocument("项目计划"), newDocument("  🎬 电影夜 \r\n周六晚  ")];
+  const workspace = { tabs, active: 1 };
+  assert.equal(suggestedSaveTitle(workspace), "🎬 电影夜");
+  tabs[1].tree.tabTitle = "  社区活动  ";
+  assert.equal(suggestedSaveTitle(workspace), "社区活动");
+  tabs[1] = newDocument("中心主题 2");
+  assert.equal(suggestedSaveTitle(workspace), "项目计划");
+  const date = new Date(2027, 0, 2, 9, 5);
+  for (const title of ["", "Central Topic", "中心主题", "中心トピック", "중심 주제"]) {
+    tabs[0] = newDocument(title);
+    assert.equal(suggestedSaveTitle(workspace, date), "Mini Mindmap 2027-01-02 0905");
+  }
+});
 
 test("tab view identity survives edits while duplicate maps remain independent", async () => {
   const { tabViewKey, tabWithTree } = await import("../src/model.ts");

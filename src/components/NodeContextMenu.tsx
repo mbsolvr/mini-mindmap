@@ -11,6 +11,7 @@ interface Props {
   isRoot: boolean;
   multiple?: boolean;
   onStyle: (style: Partial<TextStyle>) => void;
+  onMetadata?: (tab: "note" | "labels" | "link") => void;
   onRelation?: () => void;
   onSummary?: () => void;
   canAddSummary?: boolean;
@@ -23,6 +24,7 @@ export default function NodeContextMenu({
   isRoot,
   multiple,
   onStyle,
+  onMetadata,
   onRelation,
   onSummary,
   canAddSummary,
@@ -110,6 +112,19 @@ export default function NodeContextMenu({
         </>
       )}
       <div className="context-actions">
+        {onMetadata && !multiple && (
+          <>
+            <button type="button" onClick={() => onMetadata("note")}>
+              <MenuLabel label="Topic note" />
+            </button>
+            <button type="button" onClick={() => onMetadata("labels")}>
+              <MenuLabel label="Topic labels" />
+            </button>
+            <button type="button" onClick={() => onMetadata("link")}>
+              <MenuLabel label="Topic link" />
+            </button>
+          </>
+        )}
         {onRelation && !multiple && (
           <button type="button" onClick={onRelation}>
             ⌁　{t("Create connection")}

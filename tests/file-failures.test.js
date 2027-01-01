@@ -95,6 +95,29 @@ async function setup(t, invoke) {
   };
 }
 
+test("first save and Save As suggest the current title, including after cancellation", async (t) => {
+  const titles = [];
+  const h = await setup(t, (command, args) => {
+    titles.push(args.title);
+    if (titles.length === 1) return null;
+    const path = titles.length < 4 ? "/tmp/chosen.minimap" : "/tmp/copy.minimap";
+    return { path, warning: null };
+  });
+  h.pathRef.current = "";
+  await h.hook.save(false);
+  assert.equal(h.pathRef.current, "");
+  h.workspace.tabs[1].tree.tabTitle = "新名称";
+  await h.hook.save(true);
+  await h.hook.save(false);
+  assert.equal(h.pathRef.current, "/tmp/chosen.minimap");
+  h.workspace.tabs[1].tree.tabTitle = "项目复盘";
+  await h.hook.save(true);
+  assert.equal(h.pathRef.current, "/tmp/copy.minimap");
+  assert.deepEqual(h.calls, ["save_as", "save_as", "save_current", "save_as"]);
+  assert.deepEqual(titles, ["Second", "新名称", undefined, "项目复盘"]);
+  assert.deepEqual(h.errors, []);
+});
+
 test("cancelling Save As or Open leaves file identity, saved markers and history intact", async (t) => {
   const h = await setup(t, () => null);
   await h.hook.save(true);

@@ -20,6 +20,8 @@ interface TauriResults {
   clear_recovery: void;
   export_file: boolean;
   copy_png: void;
+  copy_text: void;
+  read_text: string;
   open_link: void;
 }
 interface TauriWindow {

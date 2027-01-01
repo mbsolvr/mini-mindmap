@@ -9,7 +9,7 @@ async function loadComponentModule(name) {
   const file = new URL(`../src/components/${name}.tsx`, import.meta.url);
   const source = await readFile(file, "utf8");
   const compiled = await transform(source, { loader: "tsx", format: "esm" });
-  const code = (compiled.code.includes("import React") ? compiled.code : `import React from "react";\n${compiled.code}`).replaceAll('from "react"', `from "${import.meta.resolve("react")}"`).replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;').replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = ({ label }) => React.createElement("span", null, label);').replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`).replaceAll('"../textStyle.ts"', `"${new URL("../src/textStyle.ts", import.meta.url).href}"`).replaceAll('"../summaries.ts"', `"${new URL("../src/summaries.ts", import.meta.url).href}"`).replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`);
+  const code = (compiled.code.includes("import React") ? compiled.code : `import React from "react";\n${compiled.code}`).replaceAll('from "react"', `from "${import.meta.resolve("react")}"`).replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;').replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = ({ label }) => React.createElement("span", null, label);').replace('import { MenuIcon, ToolButton } from "./AppMenu.tsx";', 'const MenuIcon = ({ name }) => React.createElement("span", { "data-icon": name }); const ToolButton = ({ name, onClick }) => React.createElement("button", { type: "button", "aria-label": name, onClick });').replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`).replaceAll('"../textStyle.ts"', `"${new URL("../src/textStyle.ts", import.meta.url).href}"`).replaceAll('"../summaries.ts"', `"${new URL("../src/summaries.ts", import.meta.url).href}"`).replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`).replaceAll('"../topicMetadata.ts"', `"${new URL("../src/topicMetadata.ts", import.meta.url).href}"`);
   return import(`data:text/javascript;base64,${Buffer.from(code.replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)).toString("base64")}`);
 }
 async function loadComponent(name) { return (await loadComponentModule(name)).default; }
@@ -74,14 +74,13 @@ test("double-clicking only empty tab-strip space adds a tab", async () => {
   } finally { delete globalThis.__tabTest; }
 });
 
-test("export choices show their file type without nested menus", async () => {
+test("export choices show their file type and respect the busy state", async () => {
   const { default: AppMenu, MenuActions } = await loadComponentModule("AppMenu");
   const actions = React.createElement(MenuActions, {
     items: [["Markdown", () => {}, ".md"], ["SVG", () => {}, ".svg"], ["PNG", () => {}, ".png"]],
     busy: true,
   });
   const html = renderToStaticMarkup(React.createElement(AppMenu, { name: "Export", className: "export-panel" }, actions));
-  assert.doesNotMatch(html, /<details|export-submenu/);
   assert.match(html, /aria-label="Export"/);
   assert.match(html, /<small>\.md<\/small>/);
   assert.match(html, /aria-label="SVG"/);
@@ -227,4 +226,109 @@ test("clicking an unselected image selects its node and opens its preview", asyn
   assert.equal(remounted.props.height, 61.875);
   const replaced = imageOf(MindNode({ ...props, node: { ...props.node, image: { src: "data:image/png;base64,BBBB" } } }));
   assert.equal(replaced.props.width, undefined);
+});
+
+test("topic nodes, context menu, print outline and inspector render notes, labels and links", async () => {
+  const { MindNode } = await loadComponentModule("MindNode");
+  const Menu = await loadComponent("NodeContextMenu");
+  const PrintDocument = await loadComponent("PrintDocument");
+  const Inspector = await loadComponent("TopicMetadataInspector");
+  const node = {
+    key: "n1",
+    text: "核心功能",
+    notes: "详细说明内容",
+    labels: ["P0", "后端"],
+    link: { url: "https://example.com/spec", label: "规格书" },
+    children: [],
+  };
+  const nodeHtml = renderToStaticMarkup(
+    React.createElement(MindNode, {
+      node,
+      selected: null,
+      inputs: { current: new Map() },
+      handlers: { focus() {}, link() {}, openMetadata() {} },
+      opening: false,
+      dropTarget: null,
+      multiKeys: new Set(),
+      relationSource: null,
+      layout: "mindmap",
+    }),
+  );
+  assert.match(nodeHtml, /topic-note-badge/);
+  assert.match(nodeHtml, /详细说明内容/);
+  assert.match(nodeHtml, /node-label"[^>]*data-tone="[0-5]"[^>]*>[\s\S]*node-label-dot[\s\S]*>P0/);
+  assert.match(nodeHtml, /node-label"[^>]*data-tone="[0-5]"[^>]*>[\s\S]*node-label-dot[\s\S]*>后端/);
+  assert.match(nodeHtml, /open-link/);
+  assert.match(nodeHtml, /规格书/);
+
+  const menuHtml = renderToStaticMarkup(
+    React.createElement(Menu, {
+      x: 0,
+      y: 0,
+      node,
+      isRoot: false,
+      onStyle() {},
+      onMetadata() {},
+      onRelation() {},
+      onSummary() {},
+      onRemove() {},
+    }),
+  );
+  assert.match(menuHtml, /Topic note/);
+  assert.match(menuHtml, /Topic labels/);
+  assert.match(menuHtml, /Topic link/);
+
+  const printHtml = renderToStaticMarkup(
+    React.createElement(PrintDocument, { tree: node, date: "2027-01-01" }),
+  );
+  assert.match(printHtml, /print-label">P0/);
+  assert.match(printHtml, /<\/h1><p class="print-note">详细说明内容<\/p>/);
+
+  const inspectorLabels = renderToStaticMarkup(
+    React.createElement(Inspector, {
+      panelRef: { current: null },
+      node,
+      tab: "labels",
+      existingLabels: ["P0", "前端"],
+      onTabChange() {},
+      onSaveNote() {},
+      onChangeLabels() {},
+      onSaveLink() {},
+      onOpenLink() {},
+      onComposition() {},
+      onClose() {},
+    }),
+  );
+  assert.match(inspectorLabels, /inspector-chip/);
+  assert.match(inspectorLabels, /＋ 前端/);
+  assert.doesNotMatch(inspectorLabels, /＋ P0/);
+
+  const inspectorLink = renderToStaticMarkup(
+    React.createElement(Inspector, {
+      panelRef: { current: null },
+      node,
+      tab: "link",
+      existingLabels: [],
+      onTabChange() {},
+      onSaveNote() {},
+      onChangeLabels() {},
+      onSaveLink() {},
+      onOpenLink() {},
+      onComposition() {},
+      onClose() {},
+    }),
+  );
+  assert.match(inspectorLink, /https:\/\/example\.com\/spec/);
+  assert.match(inspectorLink, /Remove link/);
+});
+
+test("templates include default, slate and midnight with safe fallback", async () => {
+  const { templates, resolveTemplate } = await import("../src/templates.ts");
+  assert.deepEqual(
+    templates.map(([id]) => id),
+    ["default", "slate", "midnight"],
+  );
+  assert.equal(resolveTemplate("slate"), "slate");
+  assert.equal(resolveTemplate("midnight"), "midnight");
+  assert.equal(resolveTemplate("unknown"), "default");
 });

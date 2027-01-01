@@ -44,6 +44,27 @@ export function newDocument(title = "Central Topic"): MapDocument {
   };
 }
 
+export function isDefaultRootTitle(text: string) {
+  return ["", "Central Topic", "中心主题", "中心トピック", "중심 주제"].includes(text.trim());
+}
+
+export function suggestedSaveTitle({ tabs, active }: Workspace, now = new Date()) {
+  function title({ tree }: MapContent) {
+    const custom = tree.tabTitle?.trim();
+    if (custom) return custom.split(/[\r\n]/, 1)[0];
+    const firstLine = tree.text.trim().split(/[\r\n]/, 1)[0].trimEnd();
+    return isDefaultRootTitle(firstLine.replace(/ \d+$/, "")) ? "" : firstLine;
+  }
+  const current = title(tabs[active]);
+  if (current) return current;
+  for (const tab of tabs) {
+    const other = title(tab);
+    if (other) return other;
+  }
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `Mini Mindmap ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}${pad(now.getMinutes())}`;
+}
+
 export { parseDocument } from "./document.ts";
 
 export function workspaceFromDocument(data: Document): Workspace {

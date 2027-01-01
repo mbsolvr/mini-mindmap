@@ -70,6 +70,8 @@ export function makeSvg(map: HTMLElement, canvas: HTMLElement, zoom: number) {
       ? getComputedStyle(document.documentElement).backgroundColor
       : canvasStyle.backgroundColor;
   const line = canvasStyle.getPropertyValue("--map-line").trim() || "#666";
+  const branches = map.querySelector(".branch-layer");
+  const lineWidth = branches ? getComputedStyle(branches).strokeWidth : "1.5px";
   const relationColor =
     canvasStyle.getPropertyValue("--map-relation").trim() || "#7aaea6";
   add(svg, "rect", { width, height, fill: bg });
@@ -184,7 +186,7 @@ export function makeSvg(map: HTMLElement, canvas: HTMLElement, zoom: number) {
               true,
               collapse ? rect(collapse) : undefined,
             ),
-            "stroke-width": "1pt",
+            "stroke-width": lineWidth,
           });
         } else {
           const left =
@@ -205,7 +207,7 @@ export function makeSvg(map: HTMLElement, canvas: HTMLElement, zoom: number) {
               false,
               collapse ? rect(collapse) : undefined,
             ),
-            "stroke-width": "1pt",
+            "stroke-width": lineWidth,
           });
         }
         draw(child);
@@ -235,7 +237,7 @@ export function makeSvg(map: HTMLElement, canvas: HTMLElement, zoom: number) {
         "stroke-width": parseFloat(cardStyle.borderTopWidth) || 0,
       });
     }
-    const image = card.querySelector(":scope > img");
+    const image = card.querySelector("img");
     if (image) {
       const r = rect(image);
       add(nodes, "image", {
@@ -270,6 +272,72 @@ export function makeSvg(map: HTMLElement, canvas: HTMLElement, zoom: number) {
           ),
         );
     }
+    card.querySelectorAll?.(".node-label").forEach((pill) => {
+      const box = rect(pill),
+        pillStyle = getComputedStyle(pill);
+      add(nodes, "rect", {
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        rx: parseFloat(pillStyle.borderTopLeftRadius) || 5,
+        fill: pillStyle.backgroundColor,
+        stroke: pillStyle.borderTopColor,
+        "stroke-width": parseFloat(pillStyle.borderTopWidth) || 0,
+      });
+      const dot = pill.querySelector?.(".node-label-dot");
+      if (dot) {
+        const dotBox = rect(dot),
+          dotStyle = getComputedStyle(dot);
+        add(nodes, "circle", {
+          cx: dotBox.x + dotBox.width / 2,
+          cy: dotBox.y + dotBox.height / 2,
+          r: Math.max(dotBox.width, dotBox.height) / 2,
+          fill: dotStyle.backgroundColor,
+        });
+      }
+      const textEl = pill.querySelector?.(".node-label-text");
+      const content = textEl ? textEl.firstChild : pill.firstChild;
+      if (!content?.textContent) return;
+      const textBox = textEl ? rect(textEl) : box;
+      const lineHeight =
+        parseFloat(pillStyle.lineHeight) ||
+        parseFloat(pillStyle.fontSize) * 1.4 ||
+        16;
+      const rows = [content.textContent];
+      // Read the browser's actual line breaks, including CJK and emoji.
+      if (textBox.height > lineHeight * 1.5) {
+        const range = document.createRange();
+        let offset = 0, top = 0;
+        rows[0] = "";
+        for (const char of content.textContent) {
+          range.setStart(content, offset);
+          offset += char.length;
+          range.setEnd(content, offset);
+          const y = range.getBoundingClientRect().top;
+          if (rows.at(-1) && y - top > (lineHeight * zoom) / 2) rows.push("");
+          rows[rows.length - 1] += char;
+          top = y;
+        }
+      }
+      const text = add(nodes, "text", {
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: pillStyle.color,
+        "font-family": pillStyle.fontFamily,
+        "font-size": pillStyle.fontSize,
+        "font-weight": pillStyle.fontWeight,
+      });
+      rows.forEach((row, i) =>
+        add(text, "tspan", {
+          x: textBox.x + textBox.width / 2,
+          y:
+            textBox.y +
+            textBox.height / 2 +
+            (i - (rows.length - 1) / 2) * lineHeight,
+        }, row),
+      );
+    });
   }
   draw(required<HTMLElement>(map, ":scope > .node-row"));
   map.querySelectorAll(":scope > .floating-topic > .node-row").forEach(draw);
