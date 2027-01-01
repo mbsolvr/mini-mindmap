@@ -1,7 +1,6 @@
 import { commitEditor } from "./editor.ts";
 import { fitContextMenu } from "./contextMenu.ts";
 import React, {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -18,10 +17,8 @@ import { LayoutMenu } from "./components/WorkspaceMenu.tsx";
 import TabBar from "./components/TabBar.tsx";
 import StatusBar from "./components/StatusBar.tsx";
 import TopicContextMenus from "./components/TopicContextMenus.tsx";
-import TopicMetadataInspector, {
-  type MetadataTab,
-} from "./components/TopicMetadataInspector.tsx";
-import { useTopicMetadata } from "./hooks/useTopicMetadata.ts";
+import TopicMetadataInspector from "./components/TopicMetadataInspector.tsx";
+import { useWorkspacePanels } from "./hooks/useWorkspacePanels.ts";
 import RelationGuide from "./components/RelationGuide.tsx";
 import RelationEditor from "./components/RelationEditor.tsx";
 import CloseTabDialog from "./components/CloseTabDialog.tsx";
@@ -110,7 +107,6 @@ export default function App() {
   const [multiKeys, setMultiKeys] = useState(() => new Set<string>());
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
-  const panelRef = useRef<HTMLElement>(null);
   const layoutBefore = useRef<Map<
     string | undefined,
     { left: number; top: number }
@@ -175,10 +171,16 @@ export default function App() {
     null,
   );
   const { confirmation, confirm, chooseConfirmation } = useConfirmation();
-  const [pane, setPane] = useState("");
   const doc = workspace.tabs[workspace.active];
-  const { inspector, setMetadataEditor, linkDraft, commitLink, guardLinkDraft } =
-    useTopicMetadata(doc, pane === "metadata", panelRef, changeTree);
+  const {
+    pane, setPane, panelRef, openPanel, closePane, togglePanel, openSettings,
+    openMetadata, inspector, linkDraft, commitLink, guardLinkDraft,
+  } = useWorkspacePanels({
+    doc, changeTree, inputs, selected, selectOne, closeMenus,
+    blocked: () => !!(preview || dragRef.current || panRef.current),
+    cancelConnection: () => { if (relationSource) cancelConnection(); },
+    showSettings: () => setSettingsOpen(true),
+  });
   const {
     relationSource,
     setRelationSource,
@@ -433,34 +435,9 @@ export default function App() {
     setCanvasContext(null);
     setRelationContext(null);
   }
-  function openPanel(name: string) {
-    if (preview || dragRef.current || panRef.current || !commitLink()) return;
-    closeMenus();
-    if (relationSource) cancelConnection();
-    setPane(name);
-    if (pane === name) panelRef.current?.querySelector("input")?.select();
-  }
   function cancelConnection() {
     setRelationSource(null);
     setStatus("Connection creation cancelled");
-  }
-  function closePane() {
-    setPane("");
-    if (selected)
-      inputs.current
-        .get(selected)
-        ?.closest<HTMLElement>(".node")
-        ?.focus({ preventScroll: true });
-  }
-  function togglePanel(name: string) {
-    if (pane === name) closePane();
-    else openPanel(name);
-  }
-  function openSettings() {
-    if (!commitLink()) return;
-    closeMenus();
-    setPane("");
-    setSettingsOpen(true);
   }
   function startWorkspace() {
     return newWorkspace(t("Central Topic"));
@@ -481,14 +458,6 @@ export default function App() {
       setPane("");
     },
   });
-  function openMetadata(key: string, tab: MetadataTab) {
-    if (preview || dragRef.current || panRef.current || !commitLink()) return;
-    closeMenus();
-    if (relationSource) cancelConnection();
-    selectOne(key);
-    setMetadataEditor({ key, tab });
-    setPane("metadata");
-  }
   async function save(choose: boolean, close = false) {
     if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     if (close) setPane("");
@@ -760,28 +729,6 @@ export default function App() {
       }
     }
   }
-  useEffect(() => {
-    if (!pane) return;
-    const panel = panelRef.current;
-    if (panel?.querySelector(".menu-actions"))
-      (
-        panel.querySelector<HTMLButtonElement>(
-          '[aria-pressed="true"]:enabled',
-        ) ??
-        panel.querySelector<HTMLButtonElement>(".menu-actions button:enabled")
-      )?.focus({ preventScroll: true });
-    function outside(event: PointerEvent) {
-      if (
-        event.target instanceof Element &&
-        !panelRef.current?.contains(event.target) &&
-        !event.target.closest("dialog, .panel-toggle, .quick-save, .topic-badge, .node-label")
-      ) {
-        setPane("");
-      }
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [pane]);
   const dirty = dirtyRef.current || linkDraft;
   const saved = !!path && !dirty && !pausedRef.current;
   const visibleStatus =

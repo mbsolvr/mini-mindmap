@@ -31,7 +31,7 @@ interface Options {
   selected: string | null;
   multiKeys: Set<string>;
   selectOne: (key: string | null) => void;
-  setPane: Dispatch<SetStateAction<string>>;
+  setPane: (name: "") => void;
   setContext: Dispatch<SetStateAction<Context | null>>;
   setStatus: Dispatch<SetStateAction<string>>;
 }

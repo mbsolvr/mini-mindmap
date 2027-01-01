@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useT, type Language } from "../i18n.ts";
 import { ToolButton } from "./AppMenu.tsx";
+import type { Panel } from "../hooks/useWorkspacePanels.ts";
 import { fileName } from "./WorkspacePanels.tsx";
 
 interface Props {
   language: Language;
   fontSize: number;
   path: string;
-  pane: string;
+  pane: Panel | "metadata" | "";
   busy: boolean;
   saved: boolean;
   dirty: boolean;
@@ -20,7 +21,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onSave: () => void;
-  togglePanel: (name: string) => void;
+  togglePanel: (name: Panel) => void;
   openSettings: () => void;
   addChild: (sibling?: boolean) => void;
   addFloating: (kind: "topic" | "note") => void;
