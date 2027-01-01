@@ -70,7 +70,7 @@ def validate_baseline(baseline, report, counts):
 
 def run(counts):
     chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
-    driver = shutil.which("chromedriver")
+    driver = os.environ.get("CHROMEDRIVER_BIN") or shutil.which("chromedriver")
     node = shutil.which("node")
     vite = ROOT / "node_modules/vite/bin/vite.js"
     if not chrome or not driver or not node or not vite.exists() or not (ROOT / "dist/index.html").exists():

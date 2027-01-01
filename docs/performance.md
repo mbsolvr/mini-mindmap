@@ -4,7 +4,7 @@ The UI benchmark measures a production frontend in headless Chromium using an is
 
 ## Run
 
-Install the project dependencies, Python 3, Chromium and a matching ChromeDriver. Add ChromeDriver to `PATH`. On Windows, set `CHROME_BIN` to the full path of `chrome.exe` before running the benchmark.
+Install the project dependencies, Python 3, Chromium and a matching ChromeDriver. Run on your own machine. Performance reports stay local and timing is excluded from CI. As in the smoke suite, set CHROME_BIN and CHROMEDRIVER_BIN to the full paths of the browser and matching driver if they are missing from PATH.
 
 ```sh
 npm run test:perf-ui -- --output benchmark-local-ui.json
