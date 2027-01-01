@@ -1,3 +1,4 @@
+import { commitEditor } from "./editor.ts";
 import { fitContextMenu } from "./contextMenu.ts";
 import React, {
   useEffect,
@@ -411,6 +412,7 @@ export default function App() {
     exportXmind,
     exportTab,
   } = useExports({
+    commitLink,
     workspaceRef,
     mapRef,
     canvasRef,
@@ -498,7 +500,7 @@ export default function App() {
     setPane("metadata");
   }
   async function save(choose: boolean, close = false) {
-    if (!commitLink()) return;
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     if (close) setPane("");
     await saveFile(choose);
   }
@@ -646,8 +648,7 @@ export default function App() {
         openPanel("tabs");
         return;
       }
-      if (!commitLink()) return;
-      if (target instanceof HTMLElement) target.blur();
+      if (!commitEditor(commitLink, target)) return;
       closeMenus();
       setPane("");
       if (typeof command === "number") switchTab(command);

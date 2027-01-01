@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { commitEditor } from "../editor.ts";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { AUTO_SAVE_KEY, readAutoSave, shouldAutoSave } from "../autosave.ts";
 import {
@@ -86,19 +86,6 @@ export function useDocumentFile({
   function working(value: boolean) {
     busyRef.current = value;
     setBusy(value);
-  }
-  function commitEditor() {
-    if (commitLink?.() === false) return false;
-    const editor = globalThis.document?.activeElement;
-    if (
-      editor &&
-      editor instanceof HTMLElement &&
-      editor.matches(
-        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text, .topic-inspector textarea",
-      )
-    )
-      flushSync(() => editor.blur());
-    return true;
   }
   const recovery = useRecovery({
     workspace,
@@ -203,7 +190,7 @@ export function useDocumentFile({
     let received = false;
     try {
       if (!launched) {
-        if (!commitEditor()) return false;
+        if (!commitEditor(commitLink)) return false;
         openingRef.current = true;
       }
       let file: { name: string; contents: string } | null;
@@ -224,7 +211,7 @@ export function useDocumentFile({
       received = true;
       if (launched) {
         // The native queue already advanced. Keep the file and its pending save target together.
-        while (composingRef.current || !commitEditor()) {
+        while (composingRef.current || !commitEditor(commitLink)) {
           await new Promise<void>((resolve) => {
             resumeLaunch.current = resolve;
           });
@@ -283,7 +270,7 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      if (!commitEditor()) return;
+      if (!commitEditor(commitLink)) return;
       openingRef.current = true;
       if (
         dirtyRef.current &&
@@ -328,7 +315,7 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      if (!commitEditor()) return;
+      if (!commitEditor(commitLink)) return;
       openingRef.current = true;
       const file = await invoke("import_xmind");
       if (!file) return;
@@ -447,7 +434,7 @@ export function useDocumentFile({
         closing = true;
         void (async () => {
           try {
-            const committed = commitEditor();
+            const committed = commitEditor(commitLink);
             if (
               (!committed || dirtyRef.current || busyRef.current) &&
               !(await confirmRef.current({

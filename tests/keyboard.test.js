@@ -44,6 +44,30 @@ test("backspace removes an image only at the start of the text with no selection
   assert.equal(deletesImage(node, { ...event, key: "Delete", currentTarget: { value: "", selectionStart: 0, selectionEnd: 0 } }), true);
 });
 
+test("manual commands validate links before releasing the active editor", async (t) => {
+  const { commitEditor } = await import("../src/editor.ts");
+  const previous = { document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+  const events = [];
+  class Editor {
+    matches(selector) { return selector.includes(this.kind); }
+    blur() { events.push("blur"); }
+  }
+  const target = new Editor();
+  globalThis.HTMLElement = Editor;
+  globalThis.document = { activeElement: target };
+  t.after(() => Object.assign(globalThis, previous));
+  target.kind = ".tab-rename";
+  assert.equal(commitEditor(() => false), false);
+  assert.deepEqual(events, []);
+  assert.equal(commitEditor(() => { events.push("link"); return true; }), true);
+  assert.deepEqual(events, ["link", "blur"]);
+  target.kind = ".find-bar input";
+  assert.equal(commitEditor(), true);
+  assert.equal(events.length, 2);
+  assert.equal(commitEditor(() => true, target), true);
+  assert.equal(events.length, 3);
+});
+
 test("global shortcuts commit editing before save and preserve local rename undo", async () => {
   const { handleEditorShortcut } = await import('../src/keyboard.ts');
   const previous = { Element: globalThis.Element, HTMLElement: globalThis.HTMLElement };

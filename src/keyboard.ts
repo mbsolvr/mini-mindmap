@@ -1,3 +1,4 @@
+import { draftEditors } from "./editor.ts";
 import type { MindNode } from "./types.ts";
 import type React from "react";
 import { findNode, findParent } from "./model.ts";
@@ -144,7 +145,7 @@ export function handleEditorShortcut(
     if (
       target instanceof HTMLElement &&
       target.matches(
-        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text, .topic-inspector textarea, .topic-inspector input",
+        draftEditors + ", .topic-inspector input",
       )
     ) {
       target.blur();

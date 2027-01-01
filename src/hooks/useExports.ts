@@ -1,3 +1,4 @@
+import { commitEditor } from "../editor.ts";
 import { useEffect, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { flushSync } from "react-dom";
@@ -10,6 +11,7 @@ import { createArchive } from "../archive.ts";
 import { serializeWorkspace } from "../model.ts";
 
 interface Options {
+  commitLink?: () => boolean;
   workspaceRef: RefObject<Workspace>;
   mapRef: RefObject<HTMLDivElement | null>;
   canvasRef: RefObject<HTMLElement | null>;
@@ -24,6 +26,7 @@ interface Options {
   t: (text: string) => string;
 }
 export function useExports({
+  commitLink,
   workspaceRef,
   mapRef,
   canvasRef,
@@ -41,7 +44,7 @@ export function useExports({
     (MapContent & { date: string }) | null
   >(null);
   async function exportImage(format: "png" | "svg", clipboard = false) {
-    if (busyRef.current || composingRef.current) return;
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     finishMotion();
     working(true);
     setError("");
@@ -69,7 +72,7 @@ export function useExports({
     }
   }
   async function exportMarkdown() {
-    if (busyRef.current || composingRef.current) return;
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     working(true);
     setError("");
     try {
@@ -90,7 +93,7 @@ export function useExports({
     }
   }
   async function exportPdf() {
-    if (busyRef.current || composingRef.current) return;
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     working(true);
     setError("");
     try {
@@ -124,8 +127,7 @@ export function useExports({
     working(true);
     setError("");
     try {
-      const editor = document.activeElement;
-      if (editor instanceof HTMLElement) flushSync(() => editor.blur());
+      if (!commitEditor(commitLink, document.activeElement)) return;
       const ws = workspaceRef.current;
       if (index !== undefined) {
         if (!ws.tabs[index]) return;

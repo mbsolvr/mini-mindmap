@@ -1,3 +1,4 @@
+import { editorSelector } from "../editor.ts";
 import { useEffect, useEffectEvent, type RefObject } from "react";
 import {
   handleEditorShortcut,
@@ -5,7 +6,6 @@ import {
   workspaceShortcut,
   type ShortcutCommands,
 } from "../keyboard.ts";
-import { editorSelector } from "./useOutlinePaste.ts";
 
 interface Options {
   active: number;

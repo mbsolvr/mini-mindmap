@@ -1,23 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { transform } from "esbuild";
+import { loadHook as loadWithHooks } from "./helpers/hooks.mjs";
 import { newDocument, serializeWorkspace, workspaceFromDocument, sameSnapshot } from "../src/model.ts";
 
-async function loadHook(tag) {
-  const source = await readFile(new URL("../src/hooks/useDocumentFile.ts", import.meta.url), "utf8");
-  const compiled = await transform(source, { loader: "ts", format: "esm" });
-  const code = compiled.code.replace(/import \{ useEffect, useRef, useState \} from "react";/, 'const { useEffect, useRef, useState } = globalThis.__fileHookTest;')
-    .replace('import { flushSync } from "react-dom";', 'const flushSync = fn => fn();')
-    .replace('import { useRecovery } from "./useRecovery.ts";', 'const useRecovery = () => ({ flush: async () => {} });')
-    .replaceAll('"../autosave.ts"', `"${new URL("../src/autosave.ts", import.meta.url).href}"`)
-    .replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)
-    .replaceAll('"../xmind.ts"', `"${new URL("../src/xmind.ts", import.meta.url).href}"`)
-    .replaceAll('"../limits.ts"', `"${new URL("../src/limits.ts", import.meta.url).href}"`)
-    .replaceAll('"../parseBudget.ts"', `"${new URL("../src/parseBudget.ts", import.meta.url).href}"`)
-    .replaceAll('"../archive.ts"', `"${new URL("../src/archive.ts", import.meta.url).href}"`)
-    .replaceAll('"../tauri.ts"', `"${new URL("../src/tauri.ts", import.meta.url).href}"`);
-  return (await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}#${tag}`)).useDocumentFile;
+function loadHook() {
+  return loadWithHooks(
+    new URL("../src/hooks/useDocumentFile.ts", import.meta.url),
+    globalThis.__fileHookTest,
+    { 'import { useRecovery } from "./useRecovery.ts";': 'const useRecovery = () => ({ flush: async () => {} });' },
+  );
 }
 
 test("saving a snapshot keeps edits made while the write is pending dirty", async () => {
@@ -27,7 +18,7 @@ test("saving a snapshot keeps edits made while the write is pending dirty", asyn
   globalThis.__fileHookTest = { useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === "function" ? initial() : initial, () => {}] };
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: (_command, args) => { written = args.contents; signalStarted(); return new Promise(resolve => { finish = resolve; }); } } } };
   try {
-    const useDocumentFile = await loadHook("save");
+    const { useDocumentFile } = await loadHook();
     const workspace = workspaceFromDocument(newDocument());
     const workspaceRef = { current: workspace }, savedRef = { current: false }, dirtyRef = { current: true };
     const hook = useDocumentFile({ markTabsSaved: snapshot => { savedSnapshot = snapshot; }, workspace, workspaceRef, savedRef, dirtyRef, setWorkspace() {}, historyRef: { current: [] }, redoRef: { current: [] }, openingRef: { current: false }, pathRef: { current: "/tmp/map.json" }, setStatus: value => { status = value; }, setError() {}, onOpened() {}, updateDirty: () => { dirtyRef.current = !savedRef.current || !sameSnapshot(workspaceRef.current, savedSnapshot); } });
@@ -55,7 +46,7 @@ test("opening a workspace restores the saved tabs and file association", async (
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return command === "open_copy" ? { contents: archive } : "/tmp/maps.minimap"; } } } };
   try {
-    const useDocumentFile = await loadHook("open");
+    const { useDocumentFile } = await loadHook();
     const workspaceRef = { current: initial }, savedRef = { current: false }, pathRef = { current: "" }, openingRef = { current: false };
     let selected;
     const hook = useDocumentFile({ markTabsSaved() {}, workspace: initial, workspaceRef, savedRef, pathRef, openingRef, dirtyRef: { current: false }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() {}, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened: key => { selected = key; }, updateDirty() {} });
@@ -75,7 +66,7 @@ test("opening a corrupt file leaves the workspace and file association untouched
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { contents: Buffer.from("corrupt").toString("base64") }; } } } };
   try {
-    const useDocumentFile = await loadHook("corrupt");
+    const { useDocumentFile } = await loadHook();
     const workspace = workspaceFromDocument(newDocument("Keep this"));
     const workspaceRef = { current: workspace }, savedRef = { current: true }, pathRef = { current: "/tmp/original.minimap" }, openingRef = { current: false };
     let error;
@@ -98,7 +89,7 @@ test("importing a single map records the old workspace through the shared histor
   globalThis.__fileHookTest = { useEffect() {}, useRef: value => ({ current: value }), useState: value => [typeof value === "function" ? value() : value, () => {}] };
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async () => ({ contents: archive }) } } };
   try {
-    const useDocumentFile = await loadHook("import-history");
+    const { useDocumentFile } = await loadHook();
     const workspaceRef = { current: initial }, historyRef = { current: [] }, redoRef = { current: [initial] };
     let recorded;
     const hook = useDocumentFile({ workspace: initial, workspaceRef, historyRef, redoRef, savedRef: { current: false }, pathRef: { current: "/tmp/current.minimap" }, openingRef: { current: false }, dirtyRef: { current: false }, setWorkspace() {}, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened() {}, updateDirty() {}, markTabsSaved() {}, confirm: async () => true, recordHistory: snapshot => { recorded = snapshot; historyRef.current.push(snapshot); redoRef.current = []; } });
@@ -120,7 +111,7 @@ test("cancelling workspace replacement keeps unsaved changes and the current fil
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { contents: archive }; } } } };
   try {
-    const useDocumentFile = await loadHook("cancel-replace");
+    const { useDocumentFile } = await loadHook();
     const workspaceRef = { current: initial }, pathRef = { current: "/tmp/original.minimap" };
     const hook = useDocumentFile({ markTabsSaved() {}, workspace: initial, workspaceRef, pathRef, savedRef: { current: false }, openingRef: { current: false }, dirtyRef: { current: true }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() { throw new Error("workspace changed"); }, setStatus() {}, setError: error => { if (error) throw new Error(error); }, onOpened() {}, updateDirty() {}, confirm: async () => false });
     await hook.openCopy();
@@ -137,7 +128,7 @@ test("a durability warning retains the new path and recovery state until retry s
   const commands = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { commands.push(command); return { path: '/tmp/new.minimap', warning }; } } } };
   try {
-    const useDocumentFile = await loadHook('durability-warning');
+    const { useDocumentFile } = await loadHook();
     const workspace = workspaceFromDocument(newDocument('New contents'));
     const workspaceRef = { current: workspace }, savedRef = { current: true }, pathRef = { current: '' }, dirtyRef = { current: true };
     const hook = useDocumentFile({ workspace, workspaceRef, savedRef, pathRef, dirtyRef, openingRef: { current: false }, historyRef: { current: [] }, redoRef: { current: [] }, setWorkspace() {}, setStatus() {}, onOpened() {}, markTabsSaved(snapshot) { marked++; savedSnapshot = snapshot; }, setError: value => { error = value; }, updateDirty() { dirtyRef.current = !savedRef.current || !sameSnapshot(workspaceRef.current, savedSnapshot); } });

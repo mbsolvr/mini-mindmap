@@ -1,3 +1,4 @@
+import { editorSelector } from "../editor.ts";
 import { useRef, type FocusEvent, type RefObject } from "react";
 import { readTextFromClipboard, validateClipboardText } from "../clipboard.ts";
 import { validateTabCount } from "../limits.ts";
@@ -11,8 +12,6 @@ import { treeForKey } from "../model.ts";
 import { resolveTemplate } from "../templates.ts";
 import type { MindNode as NodeData } from "../types.ts";
 import type { useWorkspace } from "./useWorkspace.ts";
-
-export const editorSelector = "input,textarea,select,[contenteditable]";
 
 type Options = Pick<ReturnType<typeof useWorkspace>,
   "workspaceRef" | "commit" | "changeMap" | "changeTree"
