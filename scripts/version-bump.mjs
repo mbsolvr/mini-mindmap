@@ -61,7 +61,13 @@ function bump(target) {
       writeFileSync(update.file, update.after);
     }
   } catch (error) {
-    for (const { file, before } of written.reverse()) writeFileSync(file, before);
+    for (const { file, before } of written.reverse()) {
+      try {
+        if (read(file) !== before) writeFileSync(file, before);
+      } catch (rollbackError) {
+        console.error("Could not restore " + file + ": " + rollbackError.message);
+      }
+    }
     throw error;
   }
   console.log(current + " -> " + target + ". Review the diff and update CHANGELOG.md before tagging.");

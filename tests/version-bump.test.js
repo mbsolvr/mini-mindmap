@@ -21,7 +21,7 @@ function fixture(t) {
   const current = JSON.parse(read("package.json")).version;
   const [major, minor, patch] = current.split(".").map(Number);
   const next = [major, minor, patch + 1].join(".");
-  const bump = version => spawnSync(process.execPath, [cli, version], { cwd, encoding: "utf8" });
+  const bump = (version, ...options) => spawnSync(process.execPath, [...options, cli, version], { cwd, encoding: "utf8" });
   const snapshot = () => files.map(read);
   return { cwd, current, next, git, bump, snapshot };
 }
@@ -68,4 +68,24 @@ test("bad versions, existing tags and drift leave every file untouched", t => {
   reject(next, /Tag already exists/);
   writeFileSync(join(cwd, files[4]), snapshot()[4].replace(/(name = "mini-mindmap"\r?\nversion = ")[^"]+"/, '$1drift"'));
   reject(next, /Version mismatch/);
+});
+
+test("a persistent write failure cannot block rollback of earlier version files", t => {
+  const { cwd, next, snapshot, bump } = fixture(t);
+  const before = snapshot();
+  // Simulate a read-only final file even on runners with elevated permissions.
+  writeFileSync(join(cwd, "readonly.cjs"), `
+    const fs = require("node:fs");
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...args) => {
+      if (file.endsWith("Cargo.lock")) throw new Error("Read-only Cargo.lock");
+      return write(file, ...args);
+    };
+    require("node:module").syncBuiltinESMExports();
+  `);
+  const result = bump(next, "--require", "./readonly.cjs");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Read-only Cargo.lock/);
+  const after = snapshot();
+  for (const [i, original] of before.entries()) assert.ok(after[i] === original, files[i]);
 });
