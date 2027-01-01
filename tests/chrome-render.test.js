@@ -1,16 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { transform } from "esbuild";
+import { loadHook } from "./helpers/hooks.mjs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 async function loadComponentModule(name) {
   const file = new URL(`../src/components/${name}.tsx`, import.meta.url);
-  const source = await readFile(file, "utf8");
-  const compiled = await transform(source, { loader: "tsx", format: "esm" });
-  const code = (compiled.code.includes("import React") ? compiled.code : `import React from "react";\n${compiled.code}`).replaceAll('from "react"', `from "${import.meta.resolve("react")}"`).replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;').replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = ({ label }) => React.createElement("span", null, label);').replace('import { MenuIcon, ToolButton } from "./AppMenu.tsx";', 'const MenuIcon = ({ name }) => React.createElement("span", { "data-icon": name }); const ToolButton = ({ name, onClick }) => React.createElement("button", { type: "button", "aria-label": name, onClick });').replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`).replaceAll('"../textStyle.ts"', `"${new URL("../src/textStyle.ts", import.meta.url).href}"`).replaceAll('"../summaries.ts"', `"${new URL("../src/summaries.ts", import.meta.url).href}"`).replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`).replaceAll('"../topicMetadata.ts"', `"${new URL("../src/topicMetadata.ts", import.meta.url).href}"`);
-  return import(`data:text/javascript;base64,${Buffer.from(code.replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)).toString("base64")}`);
+  return loadHook(file, React, {
+    "../i18n.ts": { useT: () => text => text },
+    "./AppMenu.tsx": {
+      MenuLabel: ({ label }) => React.createElement("span", null, label),
+      MenuIcon: ({ name }) => React.createElement("span", { "data-icon": name }),
+      ToolButton: ({ name, onClick }) => React.createElement("button", { type: "button", "aria-label": name, onClick }),
+    },
+  });
 }
 async function loadComponent(name) { return (await loadComponentModule(name)).default; }
 
@@ -51,27 +54,17 @@ test("bottom status bar composes tabs, status indicator and zoom controls", asyn
 });
 
 test("double-clicking only empty tab-strip space adds a tab", async () => {
-  const source = await readFile(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
-  const compiled = await transform(source, { loader: "tsx", format: "esm" });
-  const code = compiled.code.replace(/import \{([^}]+)\} from "react";/, 'const React = globalThis.__tabTest.React; const {$1} = globalThis.__tabTest;').replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;')
-    .replaceAll('"../keyboard.ts"', `"${new URL("../src/keyboard.ts", import.meta.url).href}"`)
-    .replaceAll('"../model.ts"', `"${new URL("../src/model.ts", import.meta.url).href}"`)
-    .replaceAll('"../contextMenu.ts"', `"${new URL("../src/contextMenu.ts", import.meta.url).href}"`)
-    .replace('import { MenuLabel } from "./AppMenu.tsx";', 'const MenuLabel = () => null;');
-  globalThis.__tabTest = {
-    React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
-    useRef: () => ({ current: null }), useState: value => [value, () => {}], useEffect() {}, useLayoutEffect() {}
-  };
-  try {
-    const { default: TabBar } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
-    let added = 0;
-    const root = TabBar({ tabs: [{ tree: { text: "主题" } }], active: 0, onAdd: () => added++ });
-    const strip = root.children[0].children[1].children[0];
-    const empty = {};
-    strip.props.onDoubleClick({ target: empty, currentTarget: empty });
-    strip.props.onDoubleClick({ target: {}, currentTarget: empty });
-    assert.equal(added, 1);
-  } finally { delete globalThis.__tabTest; }
+  const { default: TabBar } = await loadHook(new URL("../src/components/TabBar.tsx", import.meta.url), {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useRef: () => ({ current: null }), useState: value => [value, () => {}], useEffect() {}, useLayoutEffect() {},
+  }, { "../i18n.ts": { useT: () => text => text }, "./AppMenu.tsx": { MenuLabel: () => null } });
+  let added = 0;
+  const root = TabBar({ tabs: [{ tree: { text: "主题" } }], active: 0, onAdd: () => added++ });
+  const strip = root.children[0].children[1].children[0];
+  const empty = {};
+  strip.props.onDoubleClick({ target: empty, currentTarget: empty });
+  strip.props.onDoubleClick({ target: {}, currentTarget: empty });
+  assert.equal(added, 1);
 });
 
 test("export choices show their file type and respect the busy state", async () => {

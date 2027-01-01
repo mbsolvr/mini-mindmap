@@ -78,7 +78,7 @@ test('XMind export writes the whole workspace after committing the editor and ho
   globalThis.window = { addEventListener() {}, removeEventListener() {}, __TAURI__: { core: { invoke: async (command, args) => { calls.push({ command, args }); return true; } } } };
   try {
     const { useExports } = await loadHook(new URL('../src/hooks/useExports.ts', import.meta.url), runtime.hooks, {
-      'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
+      "react-dom": { flushSync: fn => fn() },
     });
     const busyRef = { current: false }, composingRef = { current: false };
     const hook = runtime.render(() => useExports({ workspaceRef, busyRef, composingRef,

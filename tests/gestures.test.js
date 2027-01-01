@@ -1,7 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { transform } from 'esbuild';
 import { hookRuntime, loadHook } from './helpers/hooks.mjs';
 
 async function canvas(t, blur = () => {}) {
@@ -59,7 +57,6 @@ test('node dragging survives its own current revision but cancels on zoom, blur 
   const previous = globalThis.window;
   globalThis.window = new EventTarget();
   const runtime = hookRuntime();
-  runtime.hooks.useLayoutEffect = runtime.hooks.useEffect;
   const { useNodeDrag } = await loadHook(new URL('../src/hooks/useNodeDrag.ts', import.meta.url), runtime.hooks);
   const map = { tree: { key: 'root', children: [] } }, workspaceRef = { current: { active: 0, tabs: [map] } };
   let zoom = 1;
@@ -85,18 +82,12 @@ test('floating notes reject stale moves and drops before a document revision ren
   globalThis.document = { activeElement: null };
   globalThis.Element = class {};
   const runtime = hookRuntime();
-  runtime.hooks.useLayoutEffect = runtime.hooks.useEffect;
-  globalThis.__floatingTest = { ...runtime.hooks,
-    React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) } };
-  t.after(() => { runtime.unmount(); Object.assign(globalThis, previous); delete globalThis.__floatingTest; });
-  const source = await readFile(new URL('../src/components/FloatingLayer.tsx', import.meta.url), 'utf8');
-  const compiled = await transform(source, { loader: 'tsx', format: 'esm' });
-  const code = compiled.code
-    .replace(/import React, \{([^}]+)\} from "react";/, 'const { React, $1 } = globalThis.__floatingTest;')
-    .replace('import MindNode from "./MindNode.tsx";', 'const MindNode = () => null;')
-    .replace('import { useT } from "../i18n.ts";', 'const useT = () => text => text;')
-    .replace('"../textStyle.ts"', JSON.stringify(new URL('../src/textStyle.ts', import.meta.url).href));
-  const { default: FloatingLayer } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+  t.after(() => { runtime.unmount(); Object.assign(globalThis, previous); });
+  const { default: FloatingLayer } = await loadHook(
+    new URL('../src/components/FloatingLayer.tsx', import.meta.url),
+    { ...runtime.hooks, createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
+    { './MindNode.tsx': () => null, '../i18n.ts': { useT: () => text => text } },
+  );
   let doc = {}, commits = 0;
   const layer = FloatingLayer({ topics: [], notes: [{ key: 'note', x: 10, y: 20 }], zoom: 1,
     getDocument: () => doc, node: {}, onNoteFocus() {}, onMove() { commits++; } });

@@ -6,7 +6,7 @@ test("exports share draft guards and release the busy flag even after failure", 
   const previous = globalThis.window;
   const runtime = hookRuntime();
   const { useExports } = await loadHook(new URL("../src/hooks/useExports.ts", import.meta.url), runtime.hooks, {
-    'import { flushSync } from "react-dom";': 'const flushSync = (fn) => fn();',
+    "react-dom": { flushSync: fn => fn() },
   });
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
   t.after(() => { runtime.unmount(); globalThis.window = previous; });
@@ -36,7 +36,7 @@ test("exports share draft guards and release the busy flag even after failure", 
 test("PDF export reports a failed image decode instead of printing incomplete content", async () => {
   const runtime = hookRuntime();
   const { useExports } = await loadHook(new URL("../src/hooks/useExports.ts", import.meta.url), runtime.hooks, {
-    'import { flushSync } from "react-dom";': 'const flushSync = (fn) => fn();',
+    "react-dom": { flushSync: fn => fn() },
   });
   const previous = { window: globalThis.window, document: globalThis.document };
   const errors = [];
@@ -55,7 +55,7 @@ for (const failure of [false, true]) {
   test(`PDF export awaits the native print command ${failure ? 'and reports rejection' : 'before setting its hint'}`, async () => {
     const runtime = hookRuntime(), printing = deferred(), started = deferred();
     const { useExports } = await loadHook(new URL('../src/hooks/useExports.ts', import.meta.url), runtime.hooks, {
-      'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
+      "react-dom": { flushSync: fn => fn() },
     });
     const previous = { window: globalThis.window, document: globalThis.document };
     const errors = [], statuses = [], busyRef = { current: false };

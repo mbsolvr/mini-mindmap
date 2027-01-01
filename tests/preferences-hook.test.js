@@ -42,8 +42,7 @@ async function setup(t, preference, locale, blocked = false) {
       new URL("../src/hooks/usePreferences.ts", import.meta.url),
       hooks,
       {
-        'import { readDisplaySettings } from "../components/SettingsDialog.tsx";':
-          "const readDisplaySettings = () => ({});",
+        "../components/SettingsDialog.tsx": { readDisplaySettings: () => ({}) },
       },
     );
   const { usePreferences } = await load(runtime.hooks);

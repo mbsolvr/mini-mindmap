@@ -4,9 +4,13 @@ import { loadHook } from "./hooks.mjs";
 export async function loadFileHook(hooks, clearRecovery = false) {
   const { useDocumentFile } = await loadHook(
     new URL("../../src/hooks/useDocumentFile.ts", import.meta.url), hooks, {
-      'import { useRecovery } from "./useRecovery.ts";': clearRecovery
-        ? 'const useRecovery = () => ({ flush: () => window.__TAURI__.core.invoke("clear_recovery") });'
-        : 'const useRecovery = () => ({ flush: async () => {} });',
+      "./useRecovery.ts": {
+        useRecovery: () => ({
+          flush: clearRecovery
+            ? () => window.__TAURI__.core.invoke("clear_recovery")
+            : async () => {},
+        }),
+      },
     },
   );
   return (state) => useDocumentFile({
