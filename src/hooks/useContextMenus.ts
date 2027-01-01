@@ -1,3 +1,4 @@
+import { clampCoordinate } from "../limits.ts";
 import { useState } from "react";
 import type React from "react";
 import type { RefObject } from "react";
@@ -68,14 +69,8 @@ export function useContextMenus({
     setCanvasContext({
       x: event.clientX,
       y: event.clientY,
-      mapX: Math.max(
-        -100000,
-        Math.min(100000, (event.clientX - bounds.left) / zoom),
-      ),
-      mapY: Math.max(
-        -100000,
-        Math.min(100000, (event.clientY - bounds.top) / zoom),
-      ),
+      mapX: clampCoordinate((event.clientX - bounds.left) / zoom),
+      mapY: clampCoordinate((event.clientY - bounds.top) / zoom),
     });
   }
   return {

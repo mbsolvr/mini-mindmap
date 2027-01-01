@@ -1,4 +1,4 @@
-import { MAX_MAP_DEPTH } from "./limits.ts";
+import { MAX_COORDINATE, MAX_MAP_DEPTH } from "./limits.ts";
 import { treeIndex } from "./topicIndex.ts";
 import type { FloatingTopic, MapContent, MindNode } from "./types.ts";
 import {
@@ -119,7 +119,7 @@ export function createSummary(
     const origin = floatingTopics![chosen.floating];
     floatingTopics = [
       ...floatingTopics!,
-      { x: Math.min(100000, origin.x + 120), y: origin.y, tree: node },
+      { x: Math.min(MAX_COORDINATE, origin.x + 120), y: origin.y, tree: node },
     ];
   } else return map;
   tree = { ...tree, summaries: [...(tree.summaries || []), { key, topics }] };
@@ -182,7 +182,7 @@ export function alignSummaryLevels(map: MapContent): MapContent {
         (item) => item.tree.key === targetTree.key,
       )!;
       floatingTopics.push({
-        x: Math.min(100000, origin.x + 120),
+        x: Math.min(MAX_COORDINATE, origin.x + 120),
         y: origin.y,
         tree: topic,
       });

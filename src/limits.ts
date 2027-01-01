@@ -11,6 +11,7 @@ export const MAX_TABS = 100;
 export const MAX_FILE_TABS = 9999;
 export const MAX_MAP_OBJECTS = 5000;
 export const MAX_MAP_DEPTH = 100;
+export const MAX_COORDINATE = 100000;
 export const MAX_SUMMARIES = 5000;
 export const MAX_RELATIONS = 5000;
 export const RELATION_LIMIT_ERROR = "A map can contain at most 5000 connections";
@@ -35,6 +36,10 @@ export function validateRelationCount(count: number): void {
     throw new Error(RELATION_LIMIT_ERROR);
 }
 
+export function clampCoordinate(value: number): number {
+  return Math.max(-MAX_COORDINATE, Math.min(MAX_COORDINATE, value));
+}
+
 export function validRelationControls(
   value: unknown,
 ): value is RelationControls {
@@ -46,7 +51,7 @@ export function validRelationControls(
     const { x, y } = point as Record<string, unknown>;
     return [x, y].every(
       (n) =>
-        typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 100000,
+        typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= MAX_COORDINATE,
     );
   });
 }

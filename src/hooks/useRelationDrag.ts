@@ -1,3 +1,4 @@
+import { clampCoordinate } from "../limits.ts";
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { FloatingTopic, MindNode, RelationControls } from "../types.ts";
@@ -83,12 +84,11 @@ export function useRelationDrag(
         dy = e.clientY - y;
       if (!moved && Math.hypot(dx, dy) <= 3) return;
       moved = true;
-      const clamp = (n: number) => Math.max(-100000, Math.min(100000, n));
       next = {
         ...controls,
         [end]: {
-          x: clamp(controls[end].x + dx / zoom),
-          y: clamp(controls[end].y + dy / zoom),
+          x: clampCoordinate(controls[end].x + dx / zoom),
+          y: clampCoordinate(controls[end].y + dy / zoom),
         },
       };
       setPreview({ key, controls: next });

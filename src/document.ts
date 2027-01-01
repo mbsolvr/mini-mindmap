@@ -4,6 +4,7 @@ import { makeKey } from "./ids.ts";
 import { hasSummaryOverlap, summaryIndex } from "./summaryConflicts.ts";
 import {
   MAX_IMAGE_BYTES,
+  MAX_COORDINATE,
   MAX_MAP_DEPTH,
   MAX_MAP_OBJECTS,
   MAX_SUMMARIES,
@@ -127,8 +128,8 @@ export function parseDocument(text: string): Document {
         typeof item.y !== "number" ||
         !Number.isFinite(item.x) ||
         !Number.isFinite(item.y) ||
-        Math.abs(item.x) > 100000 ||
-        Math.abs(item.y) > 100000
+        Math.abs(item.x) > MAX_COORDINATE ||
+        Math.abs(item.y) > MAX_COORDINATE
       )
         throw new Error("Invalid floating element position");
       return { x: item.x, y: item.y };

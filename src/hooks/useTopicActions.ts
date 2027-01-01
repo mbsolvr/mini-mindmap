@@ -2,7 +2,7 @@ import type React from "react";
 import type { RefObject } from "react";
 import type { Workspace } from "../types.ts";
 import type { useWorkspace } from "./useWorkspace.ts";
-import { MAX_IMAGE_BYTES } from "../limits.ts";
+import { clampCoordinate, MAX_IMAGE_BYTES } from "../limits.ts";
 import {
   findNode,
   findParent,
@@ -88,23 +88,13 @@ export function useTopicActions({
       24;
     const x =
       position?.x ??
-      Math.max(
-        -100000,
-        Math.min(
-          100000,
-          (viewport!.left + viewport!.width * 0.3 + offset - bounds!.left) /
-            zoom,
-        ),
+      clampCoordinate(
+        (viewport!.left + viewport!.width * 0.3 + offset - bounds!.left) / zoom,
       );
     const y =
       position?.y ??
-      Math.max(
-        -100000,
-        Math.min(
-          100000,
-          (viewport!.top + viewport!.height * 0.3 + offset - bounds!.top) /
-            zoom,
-        ),
+      clampCoordinate(
+        (viewport!.top + viewport!.height * 0.3 + offset - bounds!.top) / zoom,
       );
     const key = makeKey();
     if (kind === "topic") {

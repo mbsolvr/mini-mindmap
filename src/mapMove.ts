@@ -1,4 +1,4 @@
-import { MAX_MAP_DEPTH } from "./limits.ts";
+import { MAX_COORDINATE, MAX_MAP_DEPTH } from "./limits.ts";
 import {
   containsNode,
   findNode,
@@ -150,8 +150,8 @@ export function moveMapTopics(
         !p ||
         !Number.isFinite(p.x) ||
         !Number.isFinite(p.y) ||
-        Math.abs(p.x) > 100000 ||
-        Math.abs(p.y) > 100000
+        Math.abs(p.x) > MAX_COORDINATE ||
+        Math.abs(p.y) > MAX_COORDINATE
       );
     })
   )

@@ -5,13 +5,20 @@ import { parseDocument, updateNode } from '../src/model.ts';
 import { moveMapTopics } from '../src/mapMove.ts';
 import { removeMapTopic } from '../src/mapOperations.ts';
 import { toMarkdown } from '../src/markdown.ts';
-import { MAX_ARCHIVE_BYTES, MAX_CLIPBOARD_BYTES, validateMapLimits } from '../src/limits.ts';
+import { clampCoordinate, validRelationControls, MAX_ARCHIVE_BYTES, MAX_CLIPBOARD_BYTES, validateMapLimits } from '../src/limits.ts';
 import limits from './fixtures/limits.json' with { type: 'json' };
 import { deepMap, richWorkspace, wideMap } from './samples.mjs';
 
 test('editor limits match the native file and clipboard contract', () => {
   assert.equal(MAX_ARCHIVE_BYTES, limits.archiveBytes);
   assert.equal(MAX_CLIPBOARD_BYTES, limits.clipboardBytes);
+});
+
+test('drag positions at either canvas edge are valid when reopened', () => {
+  const start = { x: clampCoordinate(-100001), y: clampCoordinate(100001) };
+  assert.deepEqual(start, { x: -100000, y: 100000 });
+  assert.ok(validRelationControls({ start, end: start }));
+  assert.ok(!validRelationControls({ start, end: { ...start, x: start.x - 1 } }));
 });
 
 test('complex workspace survives editing, cross-tree moves and archive round trips', async () => {

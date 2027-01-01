@@ -1,3 +1,4 @@
+import { clampCoordinate } from "../limits.ts";
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import MindNode from "./MindNode.tsx";
 import type { FloatingNote, FloatingTopic, MapContent } from "../types.ts";
@@ -86,8 +87,8 @@ function FloatingItem({
     )
       return;
     start.moved = true;
-    ref.current.style.left = `${Math.max(-100000, Math.min(100000, start.left + (event.clientX - start.x) / zoom))}px`;
-    ref.current.style.top = `${Math.max(-100000, Math.min(100000, start.top + (event.clientY - start.y) / zoom))}px`;
+    ref.current.style.left = `${clampCoordinate(start.left + (event.clientX - start.x) / zoom)}px`;
+    ref.current.style.top = `${clampCoordinate(start.top + (event.clientY - start.y) / zoom)}px`;
     ref.current.parentElement?.dispatchEvent(new Event("floatingmove"));
   }
   return (
