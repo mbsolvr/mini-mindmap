@@ -10,7 +10,7 @@ Keep the action name stable when its visible state changes.
 ## Dimensions and colors
 
 The shared properties on `main` in `src/styles/workspace.css` set the dimensions
-below. Keep the import order in `src/styles.css`. Theme palettes belong in
+below. Keep the import order in `src/style.css`. Theme palettes belong in
 `src/styles/themes.css`. Changing a palette must preserve node geometry.
 
 | Element | Rule |

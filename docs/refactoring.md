@@ -1,8 +1,8 @@
 # Workspace refactoring plan
 
-Start from `v0.3.0`. Keep the UI, shortcuts, file formats, limits and recovery
-behavior compatible. Keep feature changes such as Markdown label ordering
-separate. No new runtime dependencies are needed.
+The initial refactor started from `v0.3.0` and preserved its file formats.
+The subsequent beta format change is documented in [compatibility](file-formats.md#compatibility).
+See [AGENTS.md](../AGENTS.md) for the ongoing maintenance checklist.
 
 | Step | Scope | Checks before continuing |
 | --- | --- | --- |
