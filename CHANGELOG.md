@@ -8,6 +8,7 @@
 
 ### Changes
 
+- An empty recovery file now prompts you to keep or discard it before writing a new draft.
 - Save now shares the toolbar's transparent button background. Unsaved changes retain the accent color.
 - File actions and shortcuts share definitions across the menu, toolbar and keyboard. Current-tab exports and all-tab exports have separate groups.
 - Added checks for v4 compatibility, desktop commands and file limits, plus a version bump command for maintainers.

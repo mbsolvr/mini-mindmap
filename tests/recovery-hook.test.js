@@ -105,9 +105,9 @@ const legacyDraft = JSON.stringify({
   format: "mini-mindmap", version: 2, type: "map",
   tree: { key: "r", text: "Unsaved work", children: [] },
 });
-for (const [kind, read] of [["malformed", "{broken"], ["v2", legacyDraft]]) {
+for (const [kind, read] of [["empty", ""], ["malformed", "{broken"], ["v2", legacyDraft]]) {
   for (const discard of [false, true]) {
-    test(`a ${kind} recovery draft is ${discard ? "discarded only with consent" : "preserved when kept"}`, async (t) => {
+    test(`${kind} recovery data is ${discard ? "discarded only with consent" : "preserved when kept"}`, async (t) => {
       const h = await setup(t, { read, confirm: discard });
       await h.ready();
       assert.equal(h.prompts[0].title, "Recovery draft is invalid");
