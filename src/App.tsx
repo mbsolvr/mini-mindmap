@@ -1,7 +1,6 @@
 import { fitContextMenu } from "./contextMenu.ts";
 import React, {
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,11 +11,8 @@ import { useTopicActions } from "./hooks/useTopicActions.ts";
 import Canvas from "./components/Canvas.tsx";
 import { MenuLabel, ToolButton } from "./components/AppMenu.tsx";
 import FindBar from "./components/FindBar.tsx";
-import {
-  FilePanel,
-  TabSwitcher,
-  fileName,
-} from "./components/WorkspacePanels.tsx";
+import { FilePanel, TabSwitcher } from "./components/WorkspacePanels.tsx";
+import WorkspaceToolbar from "./components/WorkspaceToolbar.tsx";
 import { LayoutMenu } from "./components/WorkspaceMenu.tsx";
 import TabBar from "./components/TabBar.tsx";
 import StatusBar from "./components/StatusBar.tsx";
@@ -125,7 +121,6 @@ export default function App() {
   function commitLink() {
     return commitLinkRef.current?.() ?? true;
   }
-  const toolbarRef = useRef<HTMLElement>(null);
   const layoutBefore = useRef<Map<
     string | undefined,
     { left: number; top: number }
@@ -891,21 +886,6 @@ export default function App() {
   }
   const dirty = dirtyRef.current || linkDraft;
   const saved = !!path && !dirty && !pausedRef.current;
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current!;
-    function fitTools() {
-      // Measure the translated labels at their full width before collapsing them.
-      toolbar.removeAttribute("data-compact");
-      toolbar.toggleAttribute(
-        "data-compact",
-        toolbar.scrollWidth > toolbar.clientWidth,
-      );
-    }
-    fitTools();
-    const observer = new ResizeObserver(fitTools);
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, [language, display.systemFontSize, path, saved]);
   const visibleStatus =
     dirtyRef.current && !busy && !pausedRef.current
       ? !path
@@ -962,157 +942,57 @@ export default function App() {
           if (canvasContext) setCanvasContext(null);
         }}
       >
-        <header className="top-chrome" ref={toolbarRef}>
-          <div className="chrome-island file-island">
-            <ToolButton
-              name="Workspace files"
-              className="panel-toggle file-trigger dropdown-trigger"
-              aria-expanded={pane === "files"}
-              title={path || t("Workspace files") + " (Alt+F)"}
-              onClick={() => togglePanel("files")}
-            >
-              {fileName(path) || t("File")}
-            </ToolButton>
-          </div>
-          <div
-            className="chrome-island map-tools"
-            role="group"
-            aria-label={t("Edit")}
-          >
-            <ToolButton
-              name="Undo"
-              shortcut="Ctrl+Z"
-              disabled={busy || !historyRef.current.length}
-              onClick={() => actions.current?.undo()}
-            />
-            <ToolButton
-              name="Redo"
-              shortcut="Ctrl+Y"
-              disabled={busy || !redoRef.current.length}
-              onClick={() => actions.current?.redo()}
-            />
-            <span className="tool-divider" />
-            <ToolButton
-              name="Add Child Topic"
-              shortcut="Tab"
-              disabled={busy || !singleTopic || !!relationSource}
-              onClick={() => addChild(selected)}
-            >
-              {t("Child topic")}
-            </ToolButton>
-            <ToolButton
-              name="Add Sibling Topic"
-              shortcut="Enter"
-              disabled={busy || !canAddSibling || !!relationSource}
-              onClick={() => addChild(selected, true)}
-            >
-              {t("Sibling topic")}
-            </ToolButton>
-            <ToolButton
-              name="Add independent topic"
-              disabled={busy || !!relationSource}
-              onClick={() => addFloating("topic")}
-            >
-              {t("Independent topic")}
-            </ToolButton>
-            <span className="tool-divider" />
-            <ToolButton
-              name="Create connection"
-              aria-pressed={!!relationSource}
-              disabled={busy || !singleTopic}
-              onClick={() =>
-                relationSource ? cancelConnection() : startRelation()
+        <WorkspaceToolbar
+          language={language}
+          fontSize={display.systemFontSize}
+          path={path}
+          pane={pane}
+          busy={busy}
+          saved={saved}
+          dirty={dirty}
+          canUndo={!!historyRef.current.length}
+          canRedo={!!redoRef.current.length}
+          singleTopic={singleTopic}
+          canAddSibling={canAddSibling}
+          canSummarize={!!summaryTopics}
+          connecting={!!relationSource}
+          onUndo={() => actions.current?.undo()}
+          onRedo={() => actions.current?.redo()}
+          onSave={() => void save(false, true)}
+          togglePanel={togglePanel}
+          openSettings={openSettings}
+          addChild={(sibling) => addChild(selected, sibling)}
+          addFloating={addFloating}
+          toggleConnection={relationSource ? cancelConnection : () => startRelation()}
+          addSummary={addSummary}
+        >
+          {pane === "layout" && (
+            <LayoutMenu
+              panelRef={panelRef}
+              busy={busy}
+              onClose={closePane}
+              layout={layout}
+              onLayout={(value) =>
+                changeTree(doc.tree.key, (node) =>
+                  node.layout === value ? node : { ...node, layout: value },
+                )
               }
-            >
-              {t("Connection")}
-            </ToolButton>
-            <ToolButton
-              name="Add summary"
-              disabled={busy || !summaryTopics || !!relationSource}
-              onClick={addSummary}
-            >
-              {t("Summary")}
-            </ToolButton>
-            <ToolButton
-              name="Add floating note"
-              disabled={busy}
-              onClick={() => addFloating("note")}
-            >
-              {t("Note")}
-            </ToolButton>
-            <span className="tool-divider" />
-            <ToolButton
-              name="Layout"
-              className="panel-toggle layout-trigger dropdown-trigger"
-              shortcut="Alt+S"
-              aria-expanded={pane === "layout"}
-              onClick={() => togglePanel("layout")}
-            >
-              {t("Layout")}
-            </ToolButton>
-            {pane === "layout" && (
-              <LayoutMenu
-                panelRef={panelRef}
-                busy={busy}
-                onClose={closePane}
-                layout={layout}
-                onLayout={(value) =>
-                  changeTree(doc.tree.key, (node) =>
-                    node.layout === value ? node : { ...node, layout: value },
-                  )
-                }
-                theme={theme}
-                onTheme={(value) =>
-                  changeTree(doc.tree.key, (node) =>
-                    node.template === value
-                      ? node
-                      : { ...node, template: value },
-                  )
-                }
-                onCollapseAll={setAllTreesCollapsed}
-                onReset={() => {
-                  setZoom(1);
-                  setPan({ x: 0, y: 0 });
-                }}
-              />
-            )}
-          </div>
-          <div className="chrome-island workspace-actions">
-            <ToolButton
-              name="Find in map"
-              shortcut="Ctrl+F"
-              className="panel-toggle"
-              aria-expanded={pane === "find"}
-              onClick={() => togglePanel("find")}
-            />
-            <ToolButton
-              name="Outline"
-              className="panel-toggle"
-              aria-expanded={pane === "outline"}
-              onClick={() => togglePanel("outline")}
-            />
-            <ToolButton
-              name="Settings"
-              className="settings-trigger"
-              shortcut="Alt+O"
-              onClick={openSettings}
-            />
-            <span className="tool-divider" />
-            <ToolButton
-              name={saved ? "Saved" : "Save"}
-              aria-label={t("Save")}
-              title={t("Save") + " (Ctrl+S)"}
-              className={
-                "quick-save" +
-                (dirty && !busy ? " unsaved" : saved ? " saved" : "")
+              theme={theme}
+              onTheme={(value) =>
+                changeTree(doc.tree.key, (node) =>
+                  node.template === value
+                    ? node
+                    : { ...node, template: value },
+                )
               }
-              disabled={busy}
-              onClick={() => void save(false, true)}
-            >
-              {t(saved ? "Saved" : "Save")}
-            </ToolButton>
-          </div>
-        </header>
+              onCollapseAll={setAllTreesCollapsed}
+              onReset={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+            />
+          )}
+        </WorkspaceToolbar>
         {pane === "files" && (
           <FilePanel
             panelRef={panelRef}
