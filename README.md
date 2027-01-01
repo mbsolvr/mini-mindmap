@@ -25,7 +25,7 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **XMind exchange** — Import modern or XMind 8 workbooks with **File → Import → Import XMind**. Choose **File → Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
 - **Personalize** — Choose the Default, Slate, or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
 
-> **Before testing this beta branch**, keep a copy of your old app and files. This branch opens and saves only [native format v4](docs/file-formats.md#compatibility). It cannot read v2 files or recovery drafts. If prompted about an unreadable draft, choose **Keep** to preserve it for the old app. New recovery writes are paused while that draft is protected.
+> **Before upgrading to 0.4.0**, keep a copy of your old app and files. This beta opens and saves only [native format v4](docs/file-formats.md#compatibility). It cannot read v2 files or recovery drafts. If prompted about an unreadable draft, choose **Keep** to preserve it for the old app. New recovery writes are paused while that draft is protected.
 
 ## Installation
 
@@ -138,7 +138,7 @@ The browser tests require Python 3, Chromium, and a matching ChromeDriver. To ru
 
 See the [architecture](docs/architecture.md), [UI conventions](docs/ui-design.md), [test guide](docs/testing.md) and [maintenance checklist](AGENTS.md).
 
-To prepare a release, use `npm run version:bump -- 0.4.0` with the intended new version and update the [changelog](CHANGELOG.md). The command checks for conflicting local and origin tags and synchronizes the npm, Cargo and Tauri versions. Commits, tags and pushes are separate steps.
+To prepare a release, use `npm run version:bump -- 0.4.1` with the intended new version and update the [changelog](CHANGELOG.md). The command checks for conflicting local and origin tags and synchronizes the npm, Cargo and Tauri versions. Commits, tags and pushes are separate steps.
 
 ## Built with
 

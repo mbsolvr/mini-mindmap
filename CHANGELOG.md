@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## 0.4.0 — 2027-01-01
+
 ### Breaking change for beta users
 
-- This branch reads and writes native format v4 only, including single maps and recovery drafts. Earlier betas could write v2 for maps without summaries. Keep the previous app and your files. Choose **Keep** if offered an unreadable draft. See [compatibility](docs/file-formats.md#compatibility).
+- Mini Mindmap 0.4.0 reads and writes native format v4 only, including single maps and recovery drafts. Earlier betas could write v2 for maps without summaries. Keep the previous app and your files. Choose **Keep** if offered an unreadable draft. See [compatibility](docs/file-formats.md#compatibility).
 
 ### Changes
 
