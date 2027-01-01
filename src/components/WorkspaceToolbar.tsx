@@ -1,3 +1,4 @@
+import { commands } from "../commands.ts";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useT, type Language } from "../i18n.ts";
 import { ToolButton } from "./AppMenu.tsx";
@@ -58,10 +59,10 @@ export default function WorkspaceToolbar({
     <header className="top-chrome" ref={toolbarRef}>
       <div className="chrome-island file-island">
         <ToolButton
-          name="Workspace files"
+          {...commands.files}
           className="panel-toggle file-trigger dropdown-trigger"
           aria-expanded={pane === "files"}
-          title={path || t("Workspace files") + " (Alt+F)"}
+          title={path || t(commands.files.name) + " (" + commands.files.shortcut + ")"}
           onClick={() => togglePanel("files")}
         >
           {fileName(path) || t("File")}
@@ -73,14 +74,12 @@ export default function WorkspaceToolbar({
         aria-label={t("Edit")}
       >
         <ToolButton
-          name="Undo"
-          shortcut="Ctrl+Z"
+          {...commands.undo}
           disabled={busy || !canUndo}
           onClick={onUndo}
         />
         <ToolButton
-          name="Redo"
-          shortcut="Ctrl+Y"
+          {...commands.redo}
           disabled={busy || !canRedo}
           onClick={onRedo}
         />
@@ -133,20 +132,18 @@ export default function WorkspaceToolbar({
         </ToolButton>
         <span className="tool-divider" />
         <ToolButton
-          name="Layout"
+          {...commands.layout}
           className="panel-toggle layout-trigger dropdown-trigger"
-          shortcut="Alt+S"
           aria-expanded={pane === "layout"}
           onClick={() => togglePanel("layout")}
         >
-          {t("Layout")}
+          {t(commands.layout.name)}
         </ToolButton>
         {children}
       </div>
       <div className="chrome-island workspace-actions">
         <ToolButton
-          name="Find in map"
-          shortcut="Ctrl+F"
+          {...commands.find}
           className="panel-toggle"
           aria-expanded={pane === "find"}
           onClick={() => togglePanel("find")}
@@ -158,16 +155,15 @@ export default function WorkspaceToolbar({
           onClick={() => togglePanel("outline")}
         />
         <ToolButton
-          name="Settings"
+          {...commands.settings}
           className="settings-trigger"
-          shortcut="Alt+O"
           onClick={openSettings}
         />
         <span className="tool-divider" />
         <ToolButton
-          name={saved ? "Saved" : "Save"}
-          aria-label={t("Save")}
-          title={t("Save") + " (Ctrl+S)"}
+          name={saved ? "Saved" : commands.save.name}
+          aria-label={t(commands.save.name)}
+          title={t(commands.save.name) + " (" + commands.save.shortcut + ")"}
           className={
             "quick-save" +
             (dirty && !busy ? " unsaved" : saved ? " saved" : "")
@@ -175,7 +171,7 @@ export default function WorkspaceToolbar({
           disabled={busy}
           onClick={onSave}
         >
-          {t(saved ? "Saved" : "Save")}
+          {t(saved ? "Saved" : commands.save.name)}
         </ToolButton>
       </div>
     </header>

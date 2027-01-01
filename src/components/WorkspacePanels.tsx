@@ -1,3 +1,4 @@
+import { commands } from "../commands.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n.ts";
 import { isComposingKey } from "../keyboard.ts";
@@ -83,9 +84,9 @@ export function FilePanel({
     }
   }
   return (
-    <AppMenu className="file-panel" panelRef={panelRef} name="Workspace files">
+    <AppMenu className="file-panel" panelRef={panelRef} name={commands.files.name}>
       <div className="panel-heading">
-        <MenuIcon name="Workspace files" />
+        <MenuIcon name={commands.files.name} />
         <strong>{fileName(path) || t("Untitled workspace")}</strong>
         <ToolButton name="Close" shortcut="Esc" onClick={onClose} />
       </div>
@@ -97,10 +98,10 @@ export function FilePanel({
           busy={busy}
           onClose={onClose}
           items={[
-            ["New workspace", onNew, "Ctrl+N"],
-            ["Open…", () => onOpen(), "Ctrl+O"],
-            ["Save", () => onSave(false), "Ctrl+S"],
-            ["Save As…", () => onSave(true), "Ctrl+Shift+S"],
+            [commands.newWorkspace.name, onNew, commands.newWorkspace.shortcut],
+            [commands.open.name, () => onOpen(), commands.open.shortcut],
+            [commands.save.name, () => onSave(false), commands.save.shortcut],
+            [commands.saveAs.name, () => onSave(true), commands.saveAs.shortcut],
           ]}
         />
         <FileSubmenu name="Import" busy={busy}>
@@ -110,7 +111,7 @@ export function FilePanel({
             items={[
               ["Import as tabs…", onImport, ".minimap"],
               ["Import XMind…", onImportXmind, ".xmind"],
-              ["Paste outline as tab", onPasteOutline, "Ctrl+Shift+V"],
+              [commands.pasteOutline.name, onPasteOutline, commands.pasteOutline.shortcut],
               ["Copy AI prompt", onCopyPrompt],
             ]}
           />
@@ -128,7 +129,7 @@ export function FilePanel({
               ["Mini Mindmap", onExportTab, ".minimap"],
             ]}
           />
-          <h3>{t("All tabs")}</h3>
+          <h3>{t(commands.allTabs.name)}</h3>
           <MenuActions
             busy={busy}
             onClose={onClose}
@@ -218,10 +219,10 @@ export function TabSwitcher({
     <aside
       className="workspace-panel tab-switcher"
       ref={panelRef}
-      aria-label={t("All tabs")}
+      aria-label={t(commands.allTabs.name)}
     >
       <div className="panel-heading">
-        <MenuIcon name="Find in map" />
+        <MenuIcon name={commands.find.name} />
         <input
           autoFocus
           type="search"
@@ -288,8 +289,8 @@ export function TabSwitcher({
           onAdd();
         }}
       >
-        <MenuLabel label="New tab" />
-        <small>Ctrl+T</small>
+        <MenuLabel label={commands.newTab.name} />
+        <small>{commands.newTab.shortcut}</small>
       </button>
     </aside>
   );

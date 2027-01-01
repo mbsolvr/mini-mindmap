@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { commands, shortcut } from "../src/commands.ts";
 import { adjacentNode, isPlainEnter, deletesImage, workspaceShortcut } from "../src/keyboard.ts";
 const tree = { key: "r", children: [{ key: "a", collapsed: true, children: [{ key: "hidden", children: [] }] }, { key: "b", children: [] }] };
 
@@ -10,7 +11,7 @@ test("workspace shortcuts wrap and never interrupt IME or AltGr", () => {
   assert.equal(command("PageDown"), 1);
   assert.equal(command("9"), 3);
   assert.equal(command("1"), 0);
-  assert.equal(command("K", { ctrlKey: false, metaKey: true }), "k");
+  assert.equal(command("K", { ctrlKey: false, metaKey: true }), "allTabs");
   for (const options of [{ altKey: true }, { isComposing: true }, { keyCode: 229 }, { ctrlKey: false }, { shiftKey: true }])
     assert.equal(command("w", options), undefined);
 });
@@ -142,4 +143,18 @@ test("zoom shortcuts accept plus, equals and keypad keys with Ctrl or Command an
       assert.equal(handleEditorShortcut(event, { zoom() { assert.fail('unexpected zoom'); } }), false);
     }
   } finally { Object.assign(globalThis, previous); }
+});
+
+test("displayed shortcuts are unique and dispatch workspace commands by identity", () => {
+  const seen = new Set();
+  for (const [id, command] of Object.entries(commands)) {
+    const parts = command.shortcut.split("+");
+    const event = { key: parts.at(-1).toLowerCase(), metaKey: parts.includes("Ctrl"),
+      altKey: parts.includes("Alt"), shiftKey: parts.includes("Shift") };
+    assert.equal(shortcut(event), command.shortcut);
+    assert.ok(!seen.has(command.shortcut), command.shortcut);
+    seen.add(command.shortcut);
+    if (["newWorkspace", "open", "newTab", "closeTab", "allTabs"].includes(id))
+      assert.equal(workspaceShortcut(event, 0, 4), id);
+  }
 });

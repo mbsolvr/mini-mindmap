@@ -1,3 +1,4 @@
+import { commands } from "./commands.ts";
 import { commitEditor } from "./editor.ts";
 import { fitContextMenu } from "./contextMenu.ts";
 import React, {
@@ -602,7 +603,7 @@ export default function App() {
       }
     },
     onWorkspace: (command, target) => {
-      if (command === "k") {
+      if (command === "allTabs") {
         openPanel("tabs");
         return;
       }
@@ -610,10 +611,10 @@ export default function App() {
       closeMenus();
       setPane("");
       if (typeof command === "number") switchTab(command);
-      else if (command === "t") addTab();
-      else if (command === "w") closeTab(workspace.active);
-      else if (command === "n") void startWorkspace();
-      else if (command === "o") void openCopy();
+      else if (command === "newTab") addTab();
+      else if (command === "closeTab") closeTab(workspace.active);
+      else if (command === "newWorkspace") void startWorkspace();
+      else if (command === "open") void openCopy();
     },
     editor: {
       zoom: adjustZoom,
@@ -967,9 +968,8 @@ export default function App() {
             busy={busy}
           />
           <ToolButton
-            name="All tabs"
+            {...commands.allTabs}
             className="panel-toggle tab-trigger"
-            shortcut="Ctrl+K"
             aria-expanded={pane === "tabs"}
             onClick={() => togglePanel("tabs")}
           >

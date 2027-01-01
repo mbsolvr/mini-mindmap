@@ -1,3 +1,4 @@
+import { commands, shortcut } from "../commands.ts";
 import { editorSelector } from "../editor.ts";
 import { useEffect, useEffectEvent, type RefObject } from "react";
 import {
@@ -14,7 +15,7 @@ interface Options {
   composingRef: RefObject<boolean>;
   blocked: () => boolean;
   onEscape: (event: KeyboardEvent) => void;
-  onWorkspace: (command: number | string, target: EventTarget | null) => void;
+  onWorkspace: (command: NonNullable<ReturnType<typeof workspaceShortcut>>, target: EventTarget | null) => void;
   editor: ShortcutCommands;
   onPasteAsTab: () => void;
   onPaste: (event: ClipboardEvent) => void;
@@ -27,8 +28,7 @@ export function useGlobalShortcuts(options: Options) {
       return;
     if (event.key === "Escape") return options.onEscape(event);
     if (
-      (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey &&
-      event.key.toLowerCase() === "v" &&
+      shortcut(event) === commands.pasteOutline.shortcut &&
       !(event.target instanceof Element && event.target.closest(editorSelector))
     ) {
       event.preventDefault();

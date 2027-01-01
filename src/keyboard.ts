@@ -1,3 +1,4 @@
+import { commands as keys, shortcut } from "./commands.ts";
 import { draftEditors } from "./editor.ts";
 import type { MindNode } from "./types.ts";
 import type React from "react";
@@ -92,7 +93,9 @@ export function workspaceShortcut(
   if (key === "pageup") return (active + count - 1) % count;
   if (key === "pagedown") return (active + 1) % count;
   if (/^[1-9]$/.test(key)) return key === "9" ? count - 1 : Number(key) - 1;
-  if (["t", "w", "n", "o", "k"].includes(key)) return key;
+  const pressed = shortcut(event);
+  return (["newTab", "closeTab", "newWorkspace", "open", "allTabs"] as const)
+    .find((id) => keys[id].shortcut === pressed);
 }
 
 export interface ShortcutCommands {
@@ -111,12 +114,8 @@ export function handleEditorShortcut(
 ): boolean {
   const modifier = event.ctrlKey || event.metaKey;
   const target = event.target;
-  if (
-    modifier &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "f"
-  ) {
+  const pressed = shortcut(event);
+  if (pressed === keys.find.shortcut) {
     event.preventDefault();
     commands.find();
     return true;
@@ -128,19 +127,20 @@ export function handleEditorShortcut(
   }
   if (event.altKey && !modifier && !event.shiftKey) {
     const name = {
-      f: "File",
-      e: "Edit",
-      v: "View",
-      s: "Structure",
-      o: "Settings",
-    }[event.key.toLowerCase()];
+      [keys.files.shortcut]: "File",
+      "Alt+E": "Edit",
+      "Alt+V": "View",
+      [keys.layout.shortcut]: "Structure",
+      [keys.settings.shortcut]: "Settings",
+    }[pressed];
     if (name) {
       event.preventDefault();
       commands.openMenu(name);
       return true;
     }
   }
-  if (modifier && !event.altKey && event.key.toLowerCase() === "s") {
+  const saveAs = pressed === keys.saveAs.shortcut;
+  if (saveAs || pressed === keys.save.shortcut) {
     event.preventDefault();
     if (
       target instanceof HTMLElement &&
@@ -149,35 +149,21 @@ export function handleEditorShortcut(
       )
     ) {
       target.blur();
-      queueMicrotask(() => void commands.save(event.shiftKey));
-    } else void commands.save(event.shiftKey);
+      queueMicrotask(() => void commands.save(saveAs));
+    } else void commands.save(saveAs);
     return true;
   }
+  const redo = pressed === keys.redo.shortcut || pressed === "Ctrl+Shift+Z";
+  if (!redo && pressed !== keys.undo.shortcut) return false;
   if (
-    modifier &&
-    !event.altKey &&
     target instanceof Element &&
     target.matches(
       ".tab-rename, .relation-editor, .find-bar input, .tab-switcher input, .topic-inspector input, .topic-inspector textarea",
-    ) &&
-    (event.key.toLowerCase() === "z" ||
-      (!event.shiftKey && event.key.toLowerCase() === "y"))
+    )
   )
     return true;
-  if (modifier && !event.altKey && event.key.toLowerCase() === "z") {
-    event.preventDefault();
-    event.shiftKey ? commands.redo() : commands.undo();
-    return true;
-  }
-  if (
-    modifier &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "y"
-  ) {
-    event.preventDefault();
-    commands.redo();
-    return true;
-  }
-  return false;
+  event.preventDefault();
+  if (redo) commands.redo();
+  else commands.undo();
+  return true;
 }
