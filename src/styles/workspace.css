@@ -209,12 +209,7 @@ main {
   width: var(--control-icon);
   height: var(--control-icon);
 }
-.workspace-actions .quick-save {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-base);
-}
 .workspace-actions .quick-save.unsaved {
-  border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border));
   color: var(--ui-accent);
 }
 .tool-divider {

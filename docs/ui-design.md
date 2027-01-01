@@ -28,6 +28,7 @@ content and state. Use `--island-shadow` for the floating toolbar and Find.
 
 ## Interaction and review
 
+- Save shares the transparent background and borderless treatment of its neighbors. Use accent text for unsaved changes, the saved icon and label for completion, and the common hover and focus styles.
 - Keep a visible 2 px focus ring. Use native disabled buttons, `aria-expanded`
   for toggles and `aria-pressed` for active choices. Keep disabled items out of keyboard navigation.
 - Show one workspace panel at a time. A submenu previews on hover, closes when the pointer moves to another row, and accepts Right to enter. Left or Escape returns to its trigger. Closing the main panel returns focus to the topic when available.

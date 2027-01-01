@@ -15,6 +15,7 @@ def check_controls(ui):
       const save = style('.quick-save'), find = style('.workspace-actions .panel-toggle');
       return save.height === '30px' && save.borderRadius === '8px' &&
         save.height === find.height && save.borderRadius === find.borderRadius &&
+        save.borderTopWidth === '0px' && save.backgroundColor === find.backgroundColor &&
         style('.quick-save .menu-icon').width === '16px' &&
         style('.workspace-actions').borderRadius === '12px';
     """), 'toolbar geometry must be independent of theme and language'
