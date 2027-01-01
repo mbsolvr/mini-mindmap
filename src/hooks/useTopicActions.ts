@@ -1,6 +1,6 @@
 import type React from "react";
 import type { RefObject } from "react";
-import type { Workspace } from "../types.ts";
+import type { MindNode, Workspace } from "../types.ts";
 import type { useWorkspace } from "./useWorkspace.ts";
 import { clampCoordinate, MAX_IMAGE_BYTES } from "../limits.ts";
 import {
@@ -11,8 +11,8 @@ import {
   setAllCollapsed,
   treeForKey,
 } from "../model.ts";
-import { isPlainEnter, deletesImage } from "../keyboard.ts";
-import { removeMapTopic } from "../mapOperations.ts";
+import { adjacentNode, isPlainEnter, deletesImage } from "../keyboard.ts";
+import { removeMapTopic, removeMapTopics } from "../mapOperations.ts";
 
 type WorkspaceActions = ReturnType<typeof useWorkspace>;
 interface Options {
@@ -180,6 +180,10 @@ export function useTopicActions({
   }
   function removeNode(key: string | null, editParent = true) {
     if (!key) return;
+    if (multiKeys.size > 1 && multiKeys.has(key)) {
+      if (changeMap((map) => removeMapTopics(map, multiKeys))) selectOne(null);
+      return;
+    }
     if (multiKeys.size > 1) {
       setStatus(
         "Multiple topics selected. Drag a handle to move them, or click a topic to clear the selection.",
@@ -194,6 +198,56 @@ export function useTopicActions({
     if (!changeMap((current) => removeMapTopic(current, key))) return;
     selectOne(parent || map.tree.key);
     if (parent && editParent) setFocusTarget(parent);
+  }
+
+  function handleTab(tree: MindNode, key: string, shift: boolean) {
+    if (!shift) return addChild(key);
+    const parent = findParent(tree, key);
+    if (parent) {
+      selectOne(parent);
+      setFocusTarget(parent);
+    }
+  }
+
+  function handleTopicKey(
+    event: KeyboardEvent,
+    selected: string,
+    visible: Pick<ReadonlySet<string>, "has">,
+  ) {
+    const tree = treeForKey(
+      workspaceRef.current.tabs[workspaceRef.current.active],
+      selected,
+    );
+    if (!tree) return;
+    const node = findNode(tree, selected);
+    if (!node) return;
+    if (event.key === "Tab") {
+      event.preventDefault();
+      handleTab(tree, selected, event.shiftKey);
+    } else if (!event.shiftKey && event.key === "F2") {
+      event.preventDefault();
+      setFocusTarget(selected);
+    } else if (!event.shiftKey && event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) {
+        if (selected === tree.key) setFocusTarget(selected);
+        else addChild(selected, true);
+      }
+    } else if (
+      !event.shiftKey &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
+      event.preventDefault();
+      if (!event.repeat) removeNode(selected, false);
+    } else if (!event.shiftKey && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      if (event.key === "ArrowRight" && node.collapsed && node.children.length)
+        changeTree(selected, (n) => ({ ...n, collapsed: false }));
+      else {
+        const next = adjacentNode(tree, selected, event.key, visible);
+        if (next) selectOne(next);
+      }
+    }
   }
 
   function handleKey(
@@ -219,13 +273,7 @@ export function useTopicActions({
       !event.metaKey
     ) {
       event.preventDefault();
-      if (event.shiftKey) {
-        const parent = findParent(tree, key);
-        if (parent) {
-          selectOne(parent);
-          setFocusTarget(parent);
-        }
-      } else addChild(key);
+      handleTab(tree, key, event.shiftKey);
     } else if (isPlainEnter(event)) {
       event.preventDefault();
       if (!event.repeat)
@@ -282,6 +330,7 @@ export function useTopicActions({
     addChild,
     removeNode,
     handleKey,
+    handleTopicKey,
     handlePaste,
   };
 }

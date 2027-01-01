@@ -111,3 +111,21 @@ test('an asynchronous image paste cannot apply to a changed workspace', () => {
     assert.deepEqual(calls, [['error', 'The map changed. Please paste the image again.']]);
   } finally { globalThis.FileReader = previous; }
 });
+
+test('canvas keys respect visible topics, repeated deletion and selection boundaries', () => {
+  const { map, options, calls } = setup();
+  map.tree.children = ['a', 'b'].map(key => ({ key, text: key, children: [] }));
+  options.changeMap = transform => { calls.push(transform(map).tree.children.length); return true; };
+  const actions = useTopicActions(options);
+  const press = (key, extra = {}) => actions.handleTopicKey(
+    { key, preventDefault() {}, ...extra }, 'a', new Set(['root', 'a']),
+  );
+  press('ArrowDown');
+  press('Delete', { repeat: true });
+  assert.deepEqual(calls, []);
+  press('Tab', { shiftKey: true });
+  assert.deepEqual(calls, [['select', 'root'], ['focus', 'root']]);
+  options.multiKeys = new Set(['a', 'b']);
+  useTopicActions(options).removeNode('a');
+  assert.deepEqual(calls.slice(2), [0, ['select', null]]);
+});

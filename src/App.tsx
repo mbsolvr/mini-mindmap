@@ -32,11 +32,9 @@ import { resolveTemplate } from "./templates.ts";
 import { aiMindmapPrompt } from "./aiPrompt.ts";
 import { copyTextToClipboard } from "./clipboard.ts";
 import { useOutlinePaste } from "./hooks/useOutlinePaste.ts";
-import { adjacentNode } from "./keyboard.ts";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts.ts";
 import {
   findNode,
-  findParent,
   makeKey,
   tabViewKey,
   treeForKey,
@@ -297,6 +295,7 @@ export default function App() {
     changeNoteText,
     addChild,
     removeNode,
+    handleTopicKey,
     handleKey,
     handlePaste,
   } = useTopicActions({
@@ -683,51 +682,7 @@ export default function App() {
       relationSource
     )
       return;
-    const tree = treeForKey(
-      workspaceRef.current.tabs[workspaceRef.current.active],
-      selected,
-    );
-    if (!tree) return;
-    const node = findNode(tree, selected);
-    if (!node) return;
-    if (event.key === "Tab") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        const parent = findParent(tree, selected);
-        if (parent) {
-          selectOne(parent);
-          setFocusTarget(parent);
-        }
-      } else addChild(selected);
-    } else if (!event.shiftKey && event.key === "F2") {
-      event.preventDefault();
-      setFocusTarget(selected);
-    } else if (!event.shiftKey && event.key === "Enter") {
-      event.preventDefault();
-      if (!event.repeat) {
-        if (selected === tree.key) setFocusTarget(selected);
-        else addChild(selected, true);
-      }
-    } else if (
-      !event.shiftKey &&
-      (event.key === "Delete" || event.key === "Backspace")
-    ) {
-      event.preventDefault();
-      if (!event.repeat) {
-        if (multiKeys.size > 1) {
-          if (changeMap((map) => removeMapTopics(map, multiKeys)))
-            selectOne(null);
-        } else removeNode(selected, false);
-      }
-    } else if (!event.shiftKey && event.key.startsWith("Arrow")) {
-      event.preventDefault();
-      if (event.key === "ArrowRight" && node.collapsed && node.children.length)
-        changeTree(selected, (n) => ({ ...n, collapsed: false }));
-      else {
-        const next = adjacentNode(tree, selected, event.key, inputs.current);
-        if (next) selectOne(next);
-      }
-    }
+    handleTopicKey(event, selected, inputs.current);
   }
   const dirty = dirtyRef.current || linkDraft;
   const saved = !!path && !dirty && !pausedRef.current;
@@ -1106,10 +1061,7 @@ export default function App() {
             !!context && multiKeys.has(context.key) && !!summaryTopics
           }
           onTopicRemove={(key) => {
-            if (multiKeys.has(key) && multiKeys.size > 1) {
-              if (changeMap((map) => removeMapTopics(map, multiKeys)))
-                selectOne(null);
-            } else removeNode(key);
+            removeNode(key);
             setContext(null);
           }}
           onNoteStyle={(key, patch) => {
