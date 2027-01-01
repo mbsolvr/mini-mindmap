@@ -43,9 +43,12 @@ export async function readTextFromClipboard(): Promise<string> {
     try {
       return validateClipboardText(await invoke("read_text"));
     } catch (cause) {
-      if ((cause instanceof Error ? cause.message : cause) === CLIPBOARD_TOO_LARGE)
-        throw cause;
-      // Fall back to web clipboard if the bridge doesn't implement read_text.
+      // Only an unavailable clipboard can fall back. Size failures are final.
+      if (!cause || typeof cause !== "object" || !("code" in cause)) throw cause;
+      if (cause.code === "CLIPBOARD_TOO_LARGE") throw new Error(CLIPBOARD_TOO_LARGE);
+      if (cause.code !== "CLIPBOARD_READ_FAILED") throw cause;
+      if (!navigator.clipboard?.readText && "message" in cause)
+        throw new Error(String(cause.message));
     }
   }
   if (navigator.clipboard?.readText)

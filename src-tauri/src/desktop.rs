@@ -57,24 +57,31 @@ pub(crate) async fn copy_text(app: tauri::AppHandle, text: String) -> Result<(),
 
 const MAX_CLIPBOARD_TEXT_BYTES: usize = 16 * 1024 * 1024;
 
-fn validate_clipboard_text(text: String) -> Result<String, String> {
+#[derive(Debug, serde::Serialize)]
+#[serde(tag = "code", content = "message", rename_all = "SCREAMING_SNAKE_CASE")]
+pub(crate) enum ClipboardError {
+    ClipboardTooLarge,
+    ClipboardReadFailed(String),
+}
+
+fn validate_clipboard_text(text: String) -> Result<String, ClipboardError> {
     if text.len() > MAX_CLIPBOARD_TEXT_BYTES {
-        return Err("Clipboard text exceeds 16 MB".into());
+        return Err(ClipboardError::ClipboardTooLarge);
     }
     Ok(text)
 }
 
 #[tauri::command]
-pub(crate) async fn read_text(app: tauri::AppHandle) -> Result<String, String> {
+pub(crate) async fn read_text(app: tauri::AppHandle) -> Result<String, ClipboardError> {
     tauri::async_runtime::spawn_blocking(move || {
         let text = app
             .clipboard()
             .read_text()
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| ClipboardError::ClipboardReadFailed(error.to_string()))?;
         validate_clipboard_text(text)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| ClipboardError::ClipboardReadFailed(error.to_string()))?
 }
 
 fn clipboard_image(data: String) -> Result<tauri::image::Image<'static>, String> {
@@ -192,6 +199,9 @@ mod tests {
     fn clipboard_text_enforces_size_limit() {
         assert_eq!(validate_clipboard_text("# Title\n- A".into()).unwrap(), "# Title\n- A");
         let oversized = "a".repeat(MAX_CLIPBOARD_TEXT_BYTES + 1);
-        assert!(validate_clipboard_text(oversized).is_err());
+        let failure = validate_clipboard_text(oversized).unwrap_err();
+        assert_eq!(serde_json::to_value(failure).unwrap()["code"], "CLIPBOARD_TOO_LARGE");
+        let failure = ClipboardError::ClipboardReadFailed("unavailable".into());
+        assert_eq!(serde_json::to_value(failure).unwrap()["code"], "CLIPBOARD_READ_FAILED");
     }
 }
