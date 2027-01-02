@@ -685,7 +685,7 @@ export default function Presentation({
       ? `${currentIndex >= 0 ? currentIndex + 1 : 0} / ${model.items.length}${revealHint}`
       : "0 / 0";
 
-  const hasCurrentNote = !!currentItem?.notes;
+  const currentNotes = position.key === null ? model.rootNotes : currentItem?.notes;
 
   return (
     <dialog
@@ -854,11 +854,11 @@ export default function Presentation({
         }
 
         const linkButton = target.closest(".open-link");
-        if (linkButton && card) {
-          const item = key ? model.byKey.get(key) : undefined;
-          if (item?.link?.url && onOpenLink) {
-            if (key && key !== position.key) showKey(key);
-            onOpenLink(item.link.url);
+        if (linkButton && key) {
+          const link = key === model.rootKey ? model.rootLink : model.byKey.get(key)?.link;
+          if (link && onOpenLink) {
+            if (key !== position.key) showKey(key);
+            onOpenLink(link.url);
             return;
           }
         }
@@ -1060,8 +1060,8 @@ export default function Presentation({
             />
           </div>
           <div className="presentation-note-body">
-            {currentItem?.notes ? (
-              <p>{currentItem.notes}</p>
+            {currentNotes ? (
+              <p>{currentNotes}</p>
             ) : (
               <p className="presentation-muted">
                 {t("No note for this topic")}
@@ -1290,7 +1290,7 @@ export default function Presentation({
         <ToolButton
           name="Topic note"
           shortcut="N"
-          className={hasCurrentNote ? "has-note" : undefined}
+          className={currentNotes ? "has-note" : undefined}
           aria-pressed={noteOpen}
           onClick={() => {
             setNoteOpen((open) => !open);

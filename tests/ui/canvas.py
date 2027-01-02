@@ -6,7 +6,8 @@ from .browser import request, topic, wait_for
 
 def presentation(ui):
     fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map',
-               'tree': topic('root', layout='mindmap', template='midnight', children=[
+               'tree': topic('root', layout='mindmap', template='midnight', notes='Introduction',
+                   link={'url': 'https://example.com/root'}, children=[
                    topic('first', children=[topic('detail', notes='private note'), topic('another')]),
                    topic('summary'), topic('second', side='left', collapsed=True, children=[topic('hidden')])],
                    summaries=[{'key': 'summary', 'topics': ['detail', 'another']}],
@@ -45,6 +46,13 @@ def presentation(ui):
         !d.querySelector('[data-drop-key=hidden]') &&
         !d.querySelector('.topic-note-badge[title]') &&
         [...d.querySelectorAll('.node textarea')].every(el=>el.closest('[inert]'))""")
+    ui.click('.presentation [data-drop-key=root] .topic-note-badge')
+    assert ui.script("return document.querySelector('.presentation-note-body').innerText==='Introduction'")
+    ui.press_key('n')
+    ui.click('.presentation [data-drop-key=root] .open-link')
+    wait_for(lambda: ui.script("return document.querySelector('.confirm-detail')?.innerText==='https://example.com/root'"), 'root link confirmation')
+    ui.click('.close-tab-actions button:first-child')
+    assert not ui.script("return !!document.querySelector('.presentation.focused')")
 
     ui.press_key('\ue014')  # Right -> first
     assert focused('first'), 'visual DFS starts at first right branch'
