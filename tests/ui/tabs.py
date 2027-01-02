@@ -122,10 +122,13 @@ def navigation(ui):
     assert shortcut('n')
     wait_for(lambda: ui.values() == ['Central Topic'], 'new blank workspace')
     ui.keys('.root-node textarea', '\ue009a\ue000Keep this\ue007')
-    ui.script('window.__miniTest.cancelSave = true')
+    ui.script('window.__miniTest.saveCommand = null; window.__miniTest.cancelSave = true')
     assert shortcut('o')
     ui.click('.save-first')
-    wait_for(lambda: not ui.script("return !!document.querySelector('dialog')"), 'save cancelled')
+    # The dialog closes before the archive is ready and Save As returns.
+    wait_for(lambda: ui.script("""return __miniTest.saveCommand === 'save_as' &&
+              !document.querySelector('dialog') && !!document.querySelector('.quick-save:enabled')"""),
+             'Save As cancelled and workspace ready')
     assert ui.values() == ['Keep this']
     assert ui.script("return !!document.querySelector('.tab-dirty')")
     ui.script('window.__miniTest.cancelSave = false')
