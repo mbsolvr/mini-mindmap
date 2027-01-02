@@ -349,7 +349,7 @@ const shortcutGroups = [
     items: [
       ["N", "Topic note"],
       ["O / G", "Outline"],
-      ["L", "Laser pointer"],
+      ["L", "Laser pointer (right-click to exit)"],
       ["B / W", "Blank screen (black / white)"],
       ["?", "Keyboard shortcuts"],
       ["Esc", "Close overlay / Exit presentation"],
@@ -639,6 +639,13 @@ export default function Presentation({
     wake();
   }
 
+  function toggleLaser() {
+    setLaser((active) => !active);
+    setPulses([]);
+    restoreFocus();
+    wake();
+  }
+
   function spawnPulse(x: number, y: number) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = Date.now() + Math.random();
@@ -790,7 +797,10 @@ export default function Presentation({
         wake();
       }}
       onFocus={wake}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (laser) toggleLaser();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         handleDismiss();
@@ -973,8 +983,7 @@ export default function Presentation({
           setOutlineOpen((open) => !open);
           wake();
         } else if (lower === "l") {
-          setLaser((active) => !active);
-          wake();
+          if (!event.repeat) toggleLaser();
         } else if (lower === "b") {
           setCurtain("black");
           wake();
@@ -1293,10 +1302,7 @@ export default function Presentation({
           name="Laser pointer"
           shortcut="L"
           aria-pressed={laser}
-          onClick={() => {
-            setLaser((active) => !active);
-            wake();
-          }}
+          onClick={toggleLaser}
         />
         <ToolButton
           name="Blank screen"

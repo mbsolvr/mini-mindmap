@@ -120,7 +120,20 @@ def presentation(ui):
     assert not ui.script("return !!document.querySelector('.presentation-note')"), 'laser keeps notes private'
     ui.script("document.elementFromPoint(10,10).click()")
     assert focused('detail'), 'laser does not navigate'
+    right_click = {"actions": [{"type": "pointer", "id": "mouse", "actions": [
+        {"type": "pointerDown", "button": 2}, {"type": "pointerUp", "button": 2}]}]}
+    request(ui.api + '/actions', right_click)
+    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-laser,.presentation-note,.context')"), 'right-click exits only the laser'
+    assert ui.script("return document.activeElement.matches('.presentation .selected')")
+    request(ui.api + '/actions', right_click)
+    assert focused('detail'), 'right-click in ordinary navigation stays in the presentation'
+    ui.click('.presentation [data-drop-key=detail] .topic-note-badge')
+    assert ui.script("return !!document.querySelector('.presentation-note')"), 'first click after right-click works normally'
+    ui.press_key('\ue00c')
     ui.press_key('l')
+    assert ui.script("return !!document.querySelector('.presentation-laser')")
+    ui.press_key('l')
+    assert not ui.script("return !!document.querySelector('.presentation-laser')")
     ui.press_key('b')
     assert ui.script("return !!document.querySelector('.presentation-curtain.black')")
     ui.press_key('\ue00c')  # Esc dismisses curtain without exiting presentation

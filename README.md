@@ -62,7 +62,7 @@ Choose **Present** beside **Layout** or press `F5` to start from the overview. P
 - Use `←` / `PageUp` and `→` / `PageDown` / `Space` to visit visible topics in visual depth-first order. Press `R` to reveal children one by one.
 - Use `↓` / `↑` to move between siblings, `Enter` for a child and `Backspace` for the parent. `Home` returns to the overview and `End` jumps to the last topic.
 - Press `N` or click the note icon to read the current topic’s note. The overview shows the central topic’s note. Press `O` or `G` to search the outline, `↑` / `↓` to choose a result and `Enter` to jump.
-- Press `L` to use the laser pointer. While it is on, clicks on the map only point. Press `L` again to interact with topics. Use `B` / `W` for a black or white screen and `F` / `F11` for fullscreen.
+- Press `L` to use the laser pointer. While it is on, clicks on the map only point. Right-click or press `L` again to resume topic navigation without leaving the presentation. Use `B` / `W` for a black or white screen and `F` / `F11` for fullscreen.
 - Drag or scroll to pan and press `+` / `-` to zoom. Press `0` or click **Reset view** to restore the framing and focus.
 
 Move the pointer to reveal the breadcrumbs and controls. Press `?` for shortcuts. Each press of `Esc` closes one overlay, including the topic note. Once all overlays are closed, press `Esc` to exit. Your previous selection, zoom, canvas position and fullscreen state return. Presenting adds no undo steps and leaves the file unchanged.
