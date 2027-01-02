@@ -4,6 +4,7 @@
 
 - Make the central topic’s notes and links available from the overview.
 - Let large maps zoom out from the fitted view and keep keyboard navigation available after clicking Reset view.
+- Scroll the presentation outline to keep keyboard selections visible.
 - Keep the current presentation view when closing shortcut help.
 - Keep laser clicks from changing topics, displaying notes or activating links and images.
 - Restore the original fullscreen state even when exiting during a fullscreen transition.

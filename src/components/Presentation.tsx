@@ -381,6 +381,7 @@ export default function Presentation({
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const outlineInput = useRef<HTMLInputElement>(null);
+  const highlightedRow = useRef<HTMLButtonElement>(null);
   const laserDot = useRef<SVGCircleElement>(null);
   const laserHalo = useRef<SVGCircleElement>(null);
   const laserTrail = useRef<SVGPolylineElement>(null);
@@ -564,6 +565,10 @@ export default function Presentation({
         : 0,
     );
   }, [filteredItems.length]);
+
+  useLayoutEffect(() => {
+    highlightedRow.current?.scrollIntoView({ block: "nearest" });
+  }, [outlineOpen, outlineCursor, filteredItems]);
 
   useEffect(() => {
     if (!laser) {
@@ -1118,6 +1123,7 @@ export default function Presentation({
             {filteredItems.map((item, idx) => (
               <li key={item.key}>
                 <button
+                  ref={idx === outlineCursor ? highlightedRow : undefined}
                   type="button"
                   className={
                     "presentation-outline-row" +
