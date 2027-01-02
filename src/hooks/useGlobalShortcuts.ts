@@ -15,7 +15,7 @@ interface Options {
   composingRef: RefObject<boolean>;
   blocked: () => boolean;
   onEscape: (event: KeyboardEvent) => void;
-  onPresent: () => void;
+  onPresent: (fromSelection?: boolean) => void;
   onWorkspace: (command: NonNullable<ReturnType<typeof workspaceShortcut>>, target: EventTarget | null) => void;
   editor: ShortcutCommands;
   onPasteAsTab: () => void;
@@ -28,9 +28,14 @@ export function useGlobalShortcuts(options: Options) {
     if (event.defaultPrevented || isComposingKey(event) || options.composingRef.current)
       return;
     const pressed = shortcut(event);
-    if (pressed === commands.present.shortcut) {
+    if (
+      pressed === commands.present.shortcut ||
+      pressed === commands.presentFromSelection.shortcut
+    ) {
       event.preventDefault();
-      if (!options.modal && !event.repeat) options.onPresent();
+      if (!options.modal && !event.repeat) {
+        options.onPresent(pressed === commands.presentFromSelection.shortcut);
+      }
       return;
     }
     if (options.modal) return;

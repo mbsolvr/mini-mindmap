@@ -37,6 +37,8 @@ type TauriInvoke = <K extends keyof TauriCommands>(
 interface TauriWindow {
   setTitle(title: string): Promise<void>;
   destroy(): Promise<void>;
+  isFullscreen?(): Promise<boolean>;
+  setFullscreen?(fullscreen: boolean): Promise<void>;
   onCloseRequested(
     handler: (event: { preventDefault(): void }) => void,
   ): Promise<() => void>;
