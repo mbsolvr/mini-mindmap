@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose **Present** or press `F5` to show the current map in a read-only view. Click to focus a topic, use the arrow keys to step through main branches and press `Esc` to return to the editor.
+
 ## 0.4.0 — 2027-01-01
 
 ### Breaking change for beta users

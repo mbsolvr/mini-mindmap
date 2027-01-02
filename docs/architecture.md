@@ -14,6 +14,7 @@
 - `useContextMenus` owns topic, note, and canvas context-menu state and screen positioning.
 - `WorkspaceToolbar` renders the top controls and adjusts their labels to the available width. `AppMenu` provides shared controls. `WorkspacePanels` renders file and tab navigation, `WorkspaceMenu` implements layout options and nested file menus. `TopicContextMenus` and `CanvasContextMenu` present the actions for the current target.
 - `useCanvas`, `useNodeDrag`, and `useRelations` own their respective interaction state.
+- `Presentation` takes a read-only copy of the rendered map in a modal dialog. It owns the camera and branch navigation, sharing canvas bounds with `useCanvas` and connector geometry with `BranchLayer`. The editor keeps its selection and viewport. Presentation state stays outside `useWorkspace`, history and storage.
 - `useRelationDrag` keeps curve previews outside the document and commits once on release. Changing the document or zoom cancels a gesture. Connection controls are map-space offsets from each endpoint's topic center, so moving a topic preserves its handle offset. File parsing validates both controls; export and canvas fitting include curved connections in their bounds.
 
 ## Data and desktop boundaries

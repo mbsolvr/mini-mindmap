@@ -1,6 +1,87 @@
 import base64
+import json
 
-from .browser import request, wait_for
+from .browser import request, topic, wait_for
+
+
+def presentation(ui):
+    fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map',
+               'tree': topic('root', layout='mindmap', template='midnight', children=[
+                   topic('first', children=[topic('detail', notes='private note'), topic('another')]),
+                   topic('summary'), topic('second', side='left', collapsed=True, children=[topic('hidden')])],
+                   summaries=[{'key': 'summary', 'topics': ['detail', 'another']}]),
+               'floatingTopics': [{'tree': topic('extra'), 'x': -90, 'y': -110}]}
+    ui.script("localStorage.setItem('mini-mindmap-language','en'); sessionStorage.setItem('recovery',arguments[0])", json.dumps(fixture))
+    request(ui.api + '/refresh', {})
+    ui.click('.close-tab-actions .confirm-action')
+    wait_for(lambda: 'detail' in ui.values(), 'presentation map')
+    ui.motion('reduce')
+    ui.click('.quick-save')
+    wait_for(lambda: ui.saved_tree().get('key') == 'root' and not ui.script("return !!document.querySelector('.tab-dirty')"), 'clean map')
+    ui.click('[aria-label="Zoom In"]')
+    ui.click('[data-drop-key=second]')
+    editor = "return [document.querySelector('.map').style.transform,document.querySelector('.node.selected')?.dataset.dropKey,__miniTest.saved]"
+    before = ui.script(editor)
+    assert before[1] == 'second'
+    ui.script("""for(const opts of [{isComposing:true},{keyCode:229},{repeat:true},{shiftKey:true}])
+        window.dispatchEvent(new KeyboardEvent('keydown',{key:'F5',cancelable:true,...opts}))""")
+    assert not ui.script("return !!document.querySelector('.presentation')")
+    ui.press_key('\ue035')  # F5
+    wait_for(lambda: ui.script("return !!document.querySelector('.presentation[open]')"), 'presentation')
+    assert ui.script("""const d=document.querySelector('.presentation'), r=d.getBoundingClientRect();
+        return d.dataset.template==='midnight' && r.width===innerWidth && r.height===innerHeight &&
+        !d.querySelector('[data-drop-key=hidden]') && d.querySelectorAll('.presentation-controls button').length===4 &&
+        !d.querySelector('.topic-note-badge[title]') &&
+        [...d.querySelectorAll('.node textarea')].every(el=>el.closest('[inert]'))""")
+
+    def focused(key):
+        return ui.script("return document.querySelector('.presentation .selected')?.dataset.dropKey===arguments[0]", key)
+
+    ui.press_key('\ue014')
+    assert focused('first'), 'outline order, including split left and right branches'
+    assert ui.script("return document.activeElement.matches('.presentation .selected')"), 'keyboard focus follows the camera'
+    assert ui.script("""const d=document.querySelector('.presentation');
+        return d.querySelectorAll('.presentation-topic').length===3 &&
+        d.querySelector('.presentation-lines').getAttribute('d').split('M').length===4 &&
+        !d.querySelector('.presentation-stage').getAnimations().length &&
+        getComputedStyle(d.querySelector('[data-drop-key=second]')).opacity < .5""")
+    ui.click('.presentation [data-drop-key=detail]')
+    assert focused('detail')
+    ui.click('.presentation [aria-label="Next branch"]')
+    assert focused('second') and ui.script("return document.querySelector('.presentation [aria-label=\"Next branch\"]').disabled")
+    ui.press_key('\ue012')
+    assert focused('first'), 'arrow keys still work after reaching the last branch'
+    ui.press_key('\ue00d')  # Space
+    assert focused('second')
+    ui.press_key('\ue017')  # Delete
+    ui.script("""for(const key of ['s','z','t','f','+']) document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true}));
+        const data=new DataTransfer(); data.setData('text/plain','# pasted');
+        document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true}))""")
+    ui.click('.presentation [aria-label="Show overview"]')
+    ui.click('.presentation [data-drop-key=extra]')
+    assert focused('extra')
+    ui.script("document.elementFromPoint(10,10).click()")
+    assert not ui.script("return !!document.querySelector('.presentation.focused')")
+    ui.press_key('\ue00c')
+    assert not ui.script("return !!document.querySelector('.presentation,.find-bar,.tab-dirty,.topic-inspector')")
+    assert ui.script(editor) == before
+    assert ui.script("return document.querySelector('[aria-label=Undo]').disabled && document.querySelectorAll('.tab').length===1")
+    ui.motion('no-preference')
+    ui.click('.present-trigger')
+    ui.click('.presentation [aria-label="Next branch"]')
+    assert focused('first')
+    assert ui.script("return document.querySelector('.presentation-stage').getAnimations().length===1")
+    ui.click('.presentation [aria-label="Exit presentation"]')
+    assert ui.script("return document.activeElement.matches('.present-trigger')")
+    assert ui.script(editor) == before
+    ui.script("window.__miniTest.pendingText=new Promise(resolve=>window.__miniTest.releaseText=resolve)")
+    ui.file_command('Import', 'Paste outline as tab')
+    ui.click('.present-trigger')
+    ui.script("window.__miniTest.releaseText('# Late outline'); delete window.__miniTest.pendingText")
+    wait_for(lambda: ui.script("return document.querySelector('[role=alert]')?.textContent.includes('paste the outline again')"), 'presentation cancels a late paste')
+    ui.press_key('\ue00c')
+    assert ui.script(editor) == before
 
 
 def editing(ui):

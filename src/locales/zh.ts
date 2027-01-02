@@ -1,6 +1,11 @@
 export default {
   "Independent topic": "独立主题",
   "Current tab": "当前标签页",
+  Present: "演示",
+  "Previous branch": "上一个分支",
+  "Next branch": "下一个分支",
+  "Show overview": "查看全图",
+  "Exit presentation": "退出演示",
   "Reset view": "重置视图",
   "Workspace files": "工作区文件",
   "Untitled workspace": "未命名工作区",

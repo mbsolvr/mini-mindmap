@@ -10,6 +10,7 @@ import { useContextMenus } from "./hooks/useContextMenus.ts";
 import { useTopicFocus } from "./hooks/useTopicFocus.ts";
 import { useTopicActions } from "./hooks/useTopicActions.ts";
 import Canvas from "./components/Canvas.tsx";
+import Presentation from "./components/Presentation.tsx";
 import { ToolButton } from "./components/AppMenu.tsx";
 import FindBar from "./components/FindBar.tsx";
 import { FilePanel, TabSwitcher } from "./components/WorkspacePanels.tsx";
@@ -166,6 +167,7 @@ export default function App() {
     closeRelationMenu: () => setRelationContext(null),
   });
   const [noteFocus, setNoteFocus] = useState<string | null>(null);
+  const [presenting, setPresenting] = useState(false);
   const [preview, setPreview] = useState<{ src: string; text: string } | null>(
     null,
   );
@@ -237,6 +239,7 @@ export default function App() {
     setError,
     confirm,
     onOpened: (key) => {
+      setPresenting(false);
       setPane("");
       closeMenus();
       setRelationSource(null);
@@ -576,12 +579,24 @@ export default function App() {
   const undo = () => travel(historyRef.current, redoRef.current);
   const redo = () => travel(redoRef.current, historyRef.current);
 
+  const blocked = () => !!(preview || dragRef.current || panRef.current || openingRef.current);
+  function present() {
+    if (busyRef.current || composingRef.current || blocked() ||
+        relationSource || canvasRef.current?.matches(":active") ||
+        !commitEditor(commitLink)) return;
+    finishMotion();
+    closeMenus();
+    setPane("");
+    setPresenting(true);
+  }
+
   useGlobalShortcuts({
     active: workspace.active,
     count: workspace.tabs.length,
-    modal: !!(closeTarget || confirmation || settingsOpen),
+    modal: !!(closeTarget || confirmation || settingsOpen || presenting),
+    onPresent: present,
     composingRef,
-    blocked: () => !!(preview || dragRef.current || panRef.current || openingRef.current),
+    blocked,
     onEscape: (event) => {
       const target = event.target;
       if (relationSource) {
@@ -758,6 +773,7 @@ export default function App() {
           onUndo={undo}
           onRedo={redo}
           onSave={() => void save(false, true)}
+          onPresent={present}
           togglePanel={togglePanel}
           openSettings={openSettings}
           addChild={(sibling) => addChild(selected, sibling)}
@@ -1106,6 +1122,14 @@ export default function App() {
               {preview.text && <p>{preview.text}</p>}
             </div>
           </div>
+        )}
+        {presenting && (
+          <Presentation
+            mapRef={mapRef}
+            tree={doc.tree}
+            theme={theme}
+            onExit={() => setPresenting(false)}
+          />
         )}
         {closeTarget && (
           <CloseTabDialog

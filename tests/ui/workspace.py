@@ -284,6 +284,8 @@ def floating_objects(ui):
                 {"type": "pointerMove", "duration": 0, "x": note_before[2], "y": note_before[3]}, {"type": "pointerDown", "button": 0},
                 {"type": "pointerMove", "duration": 150, "x": note_before[2]+25, "y": note_before[3]+20}]}]})
             wait_for(lambda: ui.script("const e=document.querySelector('.floating-note'); return [e.style.left,e.style.top]") != note_before[:2], 'floating note drag preview')
+            ui.press_key('\ue035')  # F5
+            assert ui.script("return !document.querySelector('.presentation')"), 'F5 waits for the floating note drag to finish'
             ui.script("window.dispatchEvent(new Event('blur'))")
             wait_for(lambda: ui.script("const e=document.querySelector('.floating-note'); return [e.style.left,e.style.top]") == note_before[:2], 'blur restores the floating note preview')
             request(ui.api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": [

@@ -1,6 +1,11 @@
 export default {
   "Independent topic": "독립 주제",
   "Current tab": "현재 탭",
+  Present: "발표",
+  "Previous branch": "이전 가지",
+  "Next branch": "다음 가지",
+  "Show overview": "전체 보기",
+  "Exit presentation": "발표 종료",
   "Reset view": "보기 초기화",
   "Workspace files": "작업 공간 파일",
   "Untitled workspace": "제목 없는 작업 공간",

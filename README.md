@@ -20,6 +20,7 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **Connections** — Link topics, add labels, and drag two control handles to shape each curve.
 - **Summaries** — Group selected topics with a bracket and an editable summary.
 - **Workspaces** — Keep several maps in tabs, each with its own canvas position and zoom.
+- **Presentations** — Walk through the current map in a read-only view. Click a topic to focus on it or step through the main branches.
 - **Your files** — Save maps and workspaces as `.minimap` files, with auto-save and recovery for unsaved changes.
 - **Export** — Share maps as Markdown, SVG, PNG, or PDF.
 - **XMind exchange** — Import modern or XMind 8 workbooks with **File → Import → Import XMind**. Choose **File → Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
@@ -53,6 +54,12 @@ Moving a grouped topic into its own summary makes it a child and removes it from
 
 Click **Save** or press `Ctrl+S` to save the entire workspace. Choose a `.minimap` file the first time you save. **File → Save As…** (`Ctrl+Shift+S`) changes the save destination. Turn **Auto-save workspace** on or off in **Settings → General**. Auto-save starts once you choose a file. Manual saves and recovery drafts work independently of auto-save.
 
+### Present a map
+
+Choose **Present** beside **Layout** or press `F5`. The current map fills the app window. Collapsed branches stay collapsed. Click a topic to focus on it and its visible children. You can also focus on a summary, independent topic or floating note.
+
+Use `←` and `→` to visit the main branches in outline order. Click the central topic or empty canvas to see the whole map. Move the pointer to show the controls again. Press `Esc` to return to your previous selection, zoom and canvas position. Presenting adds no undo steps and leaves the file unchanged.
+
 ### Files and tabs
 
 Click **File** or the workspace name at the top left to see its path, save a copy with **Save As**, or switch files. The app keeps up to eight recently opened or saved-as workspace paths on this device. Removing an entry or clearing the list leaves the files intact.
@@ -77,6 +84,9 @@ New tabs and imports are limited to 100 tabs per workspace. Larger existing `.mi
 | `Shift+Enter` | Add a line while editing |
 | `Esc` | Stop editing |
 | `F2` | Edit the selected topic |
+| `F5` | Present the current map |
+| `←` / `PageUp` · `→` / `PageDown` / `Space` | Previous / next main branch during a presentation |
+| `Home` / `Esc` | Show the whole map / exit the presentation |
 | `Delete` / `Backspace` | Delete the selected topic |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
