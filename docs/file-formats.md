@@ -28,6 +28,10 @@ Opening an unsupported file must leave the current workspace and save destinatio
 
 The fixed reference workspace in `tests/fixtures/reference.minimap` was written by the v0.3.0 writer with summaries, two tabs, a relation, image, labels, notes and a link. Its expected document is stored alongside it. Never regenerate the fixture during a test. From the first stable release, keep fixtures for every released native format and verify read, save and reopen without loss. When the format changes, retain the older readers or add a tested migration before release.
 
+### Agent operations on saved files
+
+The [Mini Mindmap helper](../skills/mini-mindmap/references/document-operations.md) uses the same native reader, writer and document validator. Markdown outlines and JSON operations are temporary inputs. For updates, the helper checks the source file revision, addresses topics within one tab and reopens the generated archive before writing a new file. It cannot see unsaved desktop changes. Markdown export omits native information such as relation geometry and summary membership, so use the original archive for edits.
+
 ## Exported `.xmind` container
 
 ```text

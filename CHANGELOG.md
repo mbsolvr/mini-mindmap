@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.2 — 2027-01-02
+
+- Added an optional self-contained English agent skill (`skills/mini-mindmap/`) for creating editable workspaces, reading saved maps as context and updating a separate copy. It supports Markdown outlines, structured topic/tab/relation edits, balanced mind maps, source links, summaries, relations and embedded images including GIFs. Install directly from `skills/mini-mindmap/`, download `mini-mindmap-skill.zip` from Releases, or build locally with `npm run build:skill`.
+
 ## 0.5.1 — 2027-01-02
 
 - Rounded the bottom tabs to match the adjacent controls.

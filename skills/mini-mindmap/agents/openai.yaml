@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mini Mindmap"
+  short_description: "Create, explore, and update editable mind maps"
+  default_prompt: "Use $mini-mindmap to turn our discussion into an editable .minimap workspace with confirmed decisions and open questions."
