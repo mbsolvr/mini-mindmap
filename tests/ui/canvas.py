@@ -190,6 +190,17 @@ def presentation_wide_map(ui):
     assert 0 < ui.script(scale) < fitted < .2, 'minus zooms out below the fitted scale'
     ui.press_key('0')
     assert ui.script(scale) == fitted
+    ui.script("""const map=document.querySelector('.presentation .map');
+        __miniTest.cardLookups=0;
+        map.querySelector=function(selector) {
+          if (selector.includes('data-drop-key')) __miniTest.cardLookups++;
+          return Element.prototype.querySelector.call(this,selector);
+        }""")
+    ui.press_key('r')
+    ui.press_key('\ue014')
+    ui.press_key('\ue014')
+    assert ui.script("return !!document.querySelector('.presentation-topic[data-drop-key=item-0]')")
+    assert ui.script("return __miniTest.cardLookups===0"), 'revealing one child must reuse the presentation card index'
     ui.press_key('o')
     wait_for(lambda: ui.script("return document.activeElement.matches('.presentation-outline input')"), 'outline keyboard focus')
     ui.press_key('\ue013')  # Wrap to the last row.
