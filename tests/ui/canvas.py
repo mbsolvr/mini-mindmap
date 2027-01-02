@@ -184,6 +184,14 @@ def presentation_wide_map(ui):
     assert 0 < ui.script(scale) < fitted < .2, 'minus zooms out below the fitted scale'
     ui.press_key('0')
     assert ui.script(scale) == fitted
+    ui.press_key('o')
+    wait_for(lambda: ui.script("return document.activeElement.matches('.presentation-outline input')"), 'outline keyboard focus')
+    ui.press_key('\ue013')  # Wrap to the last row.
+    assert ui.script("""const list=document.querySelector('.presentation-outline-list'),
+        row=list.querySelector('.highlighted'), r=row.getBoundingClientRect(), box=list.getBoundingClientRect();
+        return row.innerText==='item-149' && r.top>=box.top && r.bottom<=box.bottom+1"""), 'keyboard cursor stays in view'
+    ui.press_key('\ue007')
+    assert ui.script("return document.querySelector('.presentation .selected')?.dataset.dropKey==='item-149'")
     ui.press_key('\ue00c')
 
 
