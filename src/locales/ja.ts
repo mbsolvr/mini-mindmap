@@ -12,7 +12,7 @@ export default {
   "Exit presentation": "プレゼンを終了",
   "Reveal step by step": "子トピックを段階的に表示",
   "Laser pointer": "レーザーポインター",
-  "Laser pointer (right-click to exit)": "レーザーポインター（右クリックで終了）",
+  "Laser pointer · Drag to draw, right-click to exit": "レーザーポインター · ドラッグで描画、右クリックで終了",
   "Blank screen": "画面を隠す",
   Fullscreen: "フルスクリーン",
   "Keyboard shortcuts": "キーボードショートカット",
