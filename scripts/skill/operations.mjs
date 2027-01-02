@@ -194,7 +194,7 @@ function changeMap(map, op, image) {
       }
       const change = root => updateNode(root, target, node => edit(node, op, image));
       const tree = change(map.tree);
-      const next = tree !== map.tree
+      return tree !== map.tree
         ? { ...map, tree }
         : {
             ...map,
@@ -202,13 +202,19 @@ function changeMap(map, op, image) {
               ...item, tree: change(item.tree),
             })),
           };
-      if (op.op === "set" && "side" in op && hasSummaryConflict(next))
-        throw new Error("Side change conflicts with an existing summary");
-      return next;
     }
     default:
       throw new Error("Unknown operation " + op.op);
   }
+}
+
+function checkedMap(map, structureChanged) {
+  validateMapLimits(map);
+  if (!structureChanged || !map.tree.summaries?.length) return map;
+  const settled = settleSummaries(map);
+  if (!settled || hasSummaryConflict(settled))
+    throw new Error("This change would create conflicting summaries");
+  return settled;
 }
 
 export function applyPlan(workspace, plan, revision, image) {
@@ -271,9 +277,7 @@ export function applyPlan(workspace, plan, revision, image) {
           if (typeof op.active !== "boolean") throw new Error("Expected active as a boolean");
           if (op.active) active = op.tab - 1;
         }
-        const next = { ...map, tree };
-        validateMapLimits(next);
-        tabs[op.tab - 1] = next;
+        tabs[op.tab - 1] = checkedMap({ ...map, tree }, tree.layout !== map.tree.layout);
       } else if (op.op === "remove_tab") {
         fields(op, ["op", "tab"]);
         getTab(tabs, op.tab);
@@ -285,10 +289,8 @@ export function applyPlan(workspace, plan, revision, image) {
       } else {
         const map = getTab(tabs, op.tab);
         const next = changeMap(map, op, image);
-        validateMapLimits(next);
-        const settled = op.op === "append_children" ? settleSummaries(next) : next;
-        if (!settled) throw new Error("Invalid summary membership");
-        tabs[op.tab - 1] = settled;
+        const structureChanged = op.op === "append_children" || (op.op === "set" && "side" in op);
+        tabs[op.tab - 1] = checkedMap(next, structureChanged);
       }
     } catch (error) {
       throw new Error(`Operation ${i + 1}: ${error.message}`);

@@ -92,4 +92,6 @@ Operations run in order. For existing topics use a key string. For newly created
 | `summarize` | `tab`, `topics`, `text`. Choose at least two non-overlapping members in a complete range on the same side. |
 | `remove` | `tab`, `target`. Removes the subtree and affected links and cleans up summaries. Only use for requested removals. The root is protected. |
 
+Changing a layout or branch side can bring other topics into an existing summary range. The helper recalculates membership immediately and rejects conflicts. Read back the affected summaries before delivery.
+
 On stale revisions, inspect the changed file and reconcile the intended edit. Never substitute a new revision blindly. The helper checks the source again before writing. Failed plans produce no map. It supports saved native format 4 only. Desktop selections, unsaved edits, moving branches, editing floating notes and in-place saves are outside this helper's scope.

@@ -235,6 +235,41 @@ test("skill supports tab management, balancing, unrelate, collapsed, side, and f
   );
 });
 
+for (const change of [
+  { op: "set_tab", tab: 1, layout: "logic" },
+  { op: "set", tab: 1, target: { text: "B" }, side: "right" },
+]) {
+  test(`skill settles summary membership immediately after changing ${change.layout ? "layout" : "side"}`, t => {
+    const { run, plan } = session(t);
+    const operations = [
+      { op: "add_tab", content: "# Root\n- A\n- B\n- C" },
+      { op: "set", tab: 1, target: { text: "B" }, side: "left" },
+      { op: "summarize", tab: 1, topics: [{ text: "A" }, { text: "C" }], text: "Group" },
+      change,
+    ];
+    const { revision } = run("create", plan(operations), "-o", "group.minimap");
+    const { tree } = run("read", "group.minimap", "--tab", "1");
+    assert.deepEqual(tree.summaries[0].topics, tree.children.slice(0, 3).map(child => child.key));
+    const append = { op: "append_children", tab: 1, target: tree.key, content: "- D" };
+    run("update", "group.minimap", plan([append], revision), "-o", "more.minimap");
+    assert.deepEqual(run("read", "more.minimap", "--tab", "1").tree.summaries, tree.summaries);
+  });
+}
+
+test("skill rejects summary conflicts at the operation that introduces them", t => {
+  const { run, file, plan } = session(t);
+  const start = [
+    { op: "add_tab", content: "# Root\n- A\n- B" },
+    { op: "summarize", tab: 1, topics: [{ text: "A" }, { text: "B" }], text: "Both" },
+  ];
+  const split = { op: "set", tab: 1, target: { text: "A" }, side: "left" };
+  const create = operations => run("create", plan(operations), "-o", "bad.minimap");
+  assert.throws(() => create([...start, split]), /Operation 3: .*summar/i);
+  const logic = { op: "set_tab", tab: 1, layout: "logic" };
+  assert.throws(() => create([...start, logic, split, { ...logic, layout: "mindmap" }]), /Operation 5: .*summar/i);
+  assert.ok(!existsSync(file("bad.minimap")));
+});
+
 test("unrelate requires a relation key for ambiguous endpoints and removes only that edge", async t => {
   const { file, run, plan } = session(t);
   const workspace = JSON.parse(fixture("json"));
