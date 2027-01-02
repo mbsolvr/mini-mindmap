@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.5.0 — 2027-01-02
+
+If you are upgrading from 0.3.0 or earlier, read the [v4 compatibility notice](#breaking-change-for-beta-users) before opening your files.
+
+- Choose **Present** or press `F5` to present the current map in a read-only view. Use `Shift+F5` to start from the selected topic. Navigate by branch or hierarchy, reveal children one by one, search the outline and use the progress indicator and breadcrumbs to track your place.
+- Read notes, preview images and confirm external links in the presentation. Each visible summary appears once.
+- With the laser pointer on, click to point or drag to draw. Strokes stay on the map until you turn off the pointer with a right-click, the toolbar button or `L`.
+- Pan and zoom, toggle fullscreen or blank the screen. Press `?` for shortcuts. `Esc` closes overlays one at a time, including notes, before returning to the original editor view and fullscreen state.
+
 ## 0.4.0 — 2027-01-01
 
 ### Breaking change for beta users

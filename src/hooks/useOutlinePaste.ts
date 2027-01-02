@@ -35,7 +35,7 @@ export function useOutlinePaste({
 
   function cancelPasteOnFocus(event: FocusEvent) {
     // A new draft can exist before the workspace snapshot changes.
-    if (pending.current && event.target.closest(editorSelector))
+    if (pending.current && event.target.closest(editorSelector + ", .presentation"))
       pending.current.cancelled = true;
   }
 

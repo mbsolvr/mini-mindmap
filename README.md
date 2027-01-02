@@ -20,12 +20,13 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **Connections** — Link topics, add labels, and drag two control handles to shape each curve.
 - **Summaries** — Group selected topics with a bracket and an editable summary.
 - **Workspaces** — Keep several maps in tabs, each with its own canvas position and zoom.
+- **Presentations** — Walk through the current map in a read-only view. Click a topic to focus on it or step through the main branches.
 - **Your files** — Save maps and workspaces as `.minimap` files, with auto-save and recovery for unsaved changes.
 - **Export** — Share maps as Markdown, SVG, PNG, or PDF.
 - **XMind exchange** — Import modern or XMind 8 workbooks with **File → Import → Import XMind**. Choose **File → Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
 - **Personalize** — Choose the Default, Slate, or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
 
-> **Before upgrading to 0.4.0**, keep a copy of your old app and files. This beta opens and saves only [native format v4](docs/file-formats.md#compatibility). It cannot read v2 files or recovery drafts. If prompted about an unreadable draft, choose **Keep** to preserve it for the old app. New recovery writes are paused while that draft is protected.
+> **Before upgrading from a version earlier than 0.4.0**, keep a copy of your old app and files. This beta opens and saves only [native format v4](docs/file-formats.md#compatibility). It cannot read v2 files or recovery drafts. If prompted about an unreadable draft, choose **Keep** to preserve it for the old app. New recovery writes are paused while that draft is protected.
 
 ## Installation
 
@@ -53,6 +54,20 @@ Moving a grouped topic into its own summary makes it a child and removes it from
 
 Click **Save** or press `Ctrl+S` to save the entire workspace. Choose a `.minimap` file the first time you save. **File → Save As…** (`Ctrl+Shift+S`) changes the save destination. Turn **Auto-save workspace** on or off in **Settings → General**. Auto-save starts once you choose a file. Manual saves and recovery drafts work independently of auto-save.
 
+### Present a map
+
+Choose **Present** beside **Layout** or press `F5` to start from the overview. Press `Shift+F5` to start from the selected topic. Collapsed branches stay collapsed. Each visible summary appears once, after its members.
+
+- Click a topic, summary, independent topic or floating note to focus on it. Click an image to enlarge it. Opening a link requires confirmation.
+- Use `←` / `PageUp` and `→` / `PageDown` / `Space` to visit visible topics in visual depth-first order. Press `R` to reveal children one by one.
+- Use `↓` / `↑` to move between siblings, `Enter` for a child and `Backspace` for the parent. `Home` returns to the overview and `End` jumps to the last topic.
+- Press `N` or click the note icon to read the current topic’s note. The overview shows the central topic’s note. Press `O` or `G` to search the outline, `↑` / `↓` to choose a result and `Enter` to jump.
+- Press `L` to use the laser pointer. Click to pulse or hold the left button and drag to draw. Strokes stay on the map as you zoom or change topics. Right-click or press `L` again to clear all strokes and resume navigation on the current topic.
+- Use `B` / `W` for a black or white screen and `F` / `F11` for fullscreen.
+- Drag or scroll to pan and press `+` / `-` to zoom. Press `0` or click **Reset view** to restore the framing and focus.
+
+Move the pointer to reveal the breadcrumbs and controls. Press `?` for shortcuts. Each press of `Esc` closes one overlay, including the topic note. Once all overlays are closed, press `Esc` to exit. Your previous selection, zoom, canvas position and fullscreen state return. Presenting adds no undo steps and leaves the file unchanged.
+
 ### Files and tabs
 
 Click **File** or the workspace name at the top left to see its path, save a copy with **Save As**, or switch files. The app keeps up to eight recently opened or saved-as workspace paths on this device. Removing an entry or clearing the list leaves the files intact.
@@ -77,6 +92,12 @@ New tabs and imports are limited to 100 tabs per workspace. Larger existing `.mi
 | `Shift+Enter` | Add a line while editing |
 | `Esc` | Stop editing |
 | `F2` | Edit the selected topic |
+| `F5` / `Shift+F5` | Present from overview / from the selected topic |
+| `←` / `PageUp` · `→` / `PageDown` / `Space` | Previous / next step during a presentation |
+| `↓` / `↑` · `Enter` / `Backspace` | Sibling / child and parent navigation during a presentation |
+| `R` / `N` / `O` (`G`) / `L` | Reveal step by step / notes / quick-jump outline / laser pointer |
+| `B` / `W` · `F` (`F11`) · `?` | Black or white curtain / fullscreen / presentation shortcuts |
+| `Home` / `End` / `0` / `Esc` | Overview / last topic / reset view / exit presentation |
 | `Delete` / `Backspace` | Delete the selected topic |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |

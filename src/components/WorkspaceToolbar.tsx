@@ -22,6 +22,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onSave: () => void;
+  onPresent: () => void;
   togglePanel: (name: Panel) => void;
   openSettings: () => void;
   addChild: (sibling?: boolean) => void;
@@ -33,7 +34,7 @@ interface Props {
 
 export default function WorkspaceToolbar({
   language, fontSize, path, pane, busy, saved, dirty,
-  canUndo, canRedo, singleTopic, canAddSibling, canSummarize, connecting,
+  canUndo, canRedo, singleTopic, canAddSibling, canSummarize, connecting, onPresent,
   onUndo, onRedo, onSave, togglePanel, openSettings,
   addChild, addFloating, toggleConnection, addSummary, children,
 }: Props) {
@@ -138,6 +139,14 @@ export default function WorkspaceToolbar({
           onClick={() => togglePanel("layout")}
         >
           {t(commands.layout.name)}
+        </ToolButton>
+        <ToolButton
+          {...commands.present}
+          className="present-trigger"
+          disabled={busy || connecting}
+          onClick={onPresent}
+        >
+          {t(commands.present.name)}
         </ToolButton>
         {children}
       </div>

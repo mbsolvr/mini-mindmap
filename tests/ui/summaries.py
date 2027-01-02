@@ -222,3 +222,9 @@ def layouts(ui):
                   holder.remove(); done(ok); })));""", "args": []}), f'{layout} exported curve differs from canvas'
         if 'fishbone' in layout:
             assert ui.script("return getComputedStyle(document.querySelector('.map > .node-row > .children > .branch'), '::before').display") == 'block'
+            ui.click('.present-trigger')
+            assert ui.script("""const toggle=document.querySelector('.presentation .map > .node-row > .collapse'),
+                        spine=getComputedStyle(toggle,'::before');
+                      return getComputedStyle(toggle).visibility==='hidden' && spine.visibility==='visible' &&
+                        parseFloat(spine.width)>=toggle.offsetWidth"""), f'{layout} spine reaches the root during presentation'
+            ui.press_key('\ue00c')

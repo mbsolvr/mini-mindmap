@@ -39,9 +39,24 @@ const icons: Record<string, string> = {
   "Expand All": "M4 8h16 M8 13l4 4 4-4",
   "Collapse All": "M4 16h16 M8 11l4-4 4 4",
   Layout: "M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v5H3z M14 15h7v5h-7z",
+  Present: "M3 4h18 M5 4v12h14V4 M12 16v3 M8 22l4-3 4 3",
+  "Previous branch": "M15 6l-6 6 6 6",
+  "Next branch": "M9 6l6 6-6 6",
+  "Previous step": "M15 6l-6 6 6 6",
+  "Next step": "M9 6l6 6-6 6",
+  "Reveal step by step": "M4 6h16 M4 12h11 M4 18h6 M18 14l3 3-3 3 M14 17h7",
+  "Laser pointer":
+    "M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1",
+  "Blank screen": "M3 5h18v14H3z M3 5l18 14",
+  Fullscreen: "M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7",
+  "Exit fullscreen": "M4 14h6v6 M20 10h-6V4 M14 10l7-7 M3 21l7-7",
+  "Keyboard shortcuts":
+    "M12 22a10 10 0 1 0 0-20a10 10 0 0 0 0 20z M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2.2-2.5 4 M12 17h.01",
   Outline: "M4 6h2 M9 6h11 M4 12h2 M9 12h11 M4 18h2 M9 18h11",
 };
 Object.assign(icons, {
+  "Exit presentation": icons.Close,
+  "Show overview": icons["Fit Canvas"],
   "Reset view": icons["Reset Zoom"],
   PNG: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
   SVG: "M12 3 3 12l9 9 9-9z M12 3v8 M10 13a2 2 0 1 0 4 0 2 2 0 1 0-4 0",

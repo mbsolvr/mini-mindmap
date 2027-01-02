@@ -21,6 +21,24 @@ export function visibleCanvas(canvas: HTMLElement) {
   };
 }
 
+export function contentBounds(map: HTMLElement) {
+  return elementBounds([
+    map,
+    ...map.querySelectorAll(
+      ":scope > .floating-object,.relation-line,.relation-label,.summary-group,.summary-node",
+    ),
+  ]);
+}
+
+export function elementBounds(elements: Element[]) {
+  const rects = elements.map((element) => element.getBoundingClientRect());
+  const left = Math.min(...rects.map((rect) => rect.left)),
+    top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.right)),
+    bottom = Math.max(...rects.map((rect) => rect.bottom));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 type Bounds = { left: number; top: number; right: number; bottom: number };
 type PanGesture = {
   pointer: number;
@@ -136,22 +154,6 @@ export function useCanvas({
     setZoom((value) =>
       Math.max(0.2, Math.min(2, Math.round((value + step) * 100) / 100)),
     );
-  }
-  function contentBounds(map: HTMLElement) {
-    const rects = [
-      map.getBoundingClientRect(),
-      ...Array.from(
-        map.querySelectorAll<Element>(
-          ":scope > .floating-object,.relation-line,.relation-label,.summary-group,.summary-node",
-        ),
-        (item) => item.getBoundingClientRect(),
-      ),
-    ];
-    const left = Math.min(...rects.map((rect) => rect.left)),
-      top = Math.min(...rects.map((rect) => rect.top));
-    const right = Math.max(...rects.map((rect) => rect.right)),
-      bottom = Math.max(...rects.map((rect) => rect.bottom));
-    return { left, top, width: right - left, height: bottom - top };
   }
   function fitCanvas() {
     finishMotion();

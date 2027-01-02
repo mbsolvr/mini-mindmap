@@ -33,6 +33,7 @@ SCENARIOS = {
     'launch': files.delayed_launch,
     'zoom': editing.zoom_and_close,
     'workspace': workspace_session,
+    'presentation': canvas.presentation,
 }
 
 
