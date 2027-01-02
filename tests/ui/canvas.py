@@ -82,6 +82,12 @@ def presentation(ui):
     assert ui.script("return document.querySelector('.presentation-note')?.textContent?.includes('private note')")
     ui.press_key('n')
     assert not ui.script("return !!document.querySelector('.presentation-note')")
+    ui.press_key('n')
+    ui.press_key('?')
+    ui.press_key('\ue00c')
+    assert ui.script("return !!document.querySelector('.presentation-note') && !document.querySelector('.presentation-help')")
+    ui.press_key('\ue00c')
+    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-note')"), 'Escape closes the note before exiting'
 
     # Sibling navigation & summary bracket highlight
     ui.press_key('\ue015')  # Down -> another

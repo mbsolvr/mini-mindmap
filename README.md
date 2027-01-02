@@ -56,11 +56,16 @@ Click **Save** or press `Ctrl+S` to save the entire workspace. Choose a `.minima
 
 ### Present a map
 
-Choose **Present** beside **Layout** or press `F5` to start from the overview, or press `Shift+F5` to start from the selected topic. Collapsed branches stay collapsed. Each visible summary appears once, after its members. Click any topic, summary, independent topic or floating note to focus on it, or click an image, note icon or link on a topic to preview it in read-only mode. In the overview, `N` shows the central topic’s note. Opening a link requires confirmation.
+Choose **Present** beside **Layout** or press `F5` to start from the overview. Press `Shift+F5` to start from the selected topic. Collapsed branches stay collapsed. Each visible summary appears once, after its members.
 
-Use `←` / `PageUp` and `→` / `PageDown` / `Space` to step through every visible topic in visual depth-first order. Use `↓` / `↑` to move between siblings, `Enter` to drill into a child, `Backspace` to return to the parent, and `Home` / `End` to jump to the overview or last topic. Press `R` to reveal direct children one by one, `N` for topic notes, `O` or `G` to search the outline (`↑` / `↓` to choose a result, `Enter` to jump), `L` for a laser pointer, `B` / `W` for a black or white screen curtain, `F` / `F11` for fullscreen, `+` / `-` / wheel / drag to adjust zoom and pan (`0` or **Reset view** returns focus to the current topic), and `?` for the shortcut reference. While the laser pointer is on, clicks on the map only point. Press `L` again to interact with topics.
+- Click a topic, summary, independent topic or floating note to focus on it. Click an image to enlarge it. Opening a link requires confirmation.
+- Use `←` / `PageUp` and `→` / `PageDown` / `Space` to visit visible topics in visual depth-first order. Press `R` to reveal children one by one.
+- Use `↓` / `↑` to move between siblings, `Enter` for a child and `Backspace` for the parent. `Home` returns to the overview and `End` jumps to the last topic.
+- Press `N` or click the note icon to read the current topic’s note. The overview shows the central topic’s note. Press `O` or `G` to search the outline, `↑` / `↓` to choose a result and `Enter` to jump.
+- Press `L` to use the laser pointer. While it is on, clicks on the map only point. Press `L` again to interact with topics. Use `B` / `W` for a black or white screen and `F` / `F11` for fullscreen.
+- Drag or scroll to pan and press `+` / `-` to zoom. Press `0` or click **Reset view** to restore the framing and focus.
 
-Move the pointer to show the breadcrumbs and controls again. Press `Esc` to close active overlays and return to your previous selection, zoom, canvas position and fullscreen state. Presenting adds no undo steps and leaves the file unchanged.
+Move the pointer to reveal the breadcrumbs and controls. Press `?` for shortcuts. Each press of `Esc` closes one overlay, including the topic note. Once all overlays are closed, press `Esc` to exit. Your previous selection, zoom, canvas position and fullscreen state return. Presenting adds no undo steps and leaves the file unchanged.
 
 ### Files and tabs
 

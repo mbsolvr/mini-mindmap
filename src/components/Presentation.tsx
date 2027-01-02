@@ -659,27 +659,13 @@ export default function Presentation({
   }
 
   function handleDismiss() {
-    if (lightbox) {
-      setLightbox(null);
-      requestAnimationFrame(restoreFocus);
-      return;
-    }
-    if (curtain) {
-      setCurtain(null);
-      requestAnimationFrame(restoreFocus);
-      return;
-    }
-    if (helpOpen) {
-      setHelpOpen(false);
-      requestAnimationFrame(restoreFocus);
-      return;
-    }
-    if (outlineOpen) {
-      setOutlineOpen(false);
-      requestAnimationFrame(restoreFocus);
-      return;
-    }
-    onExit();
+    if (lightbox) setLightbox(null);
+    else if (curtain) setCurtain(null);
+    else if (helpOpen) setHelpOpen(false);
+    else if (outlineOpen) setOutlineOpen(false);
+    else if (noteOpen) setNoteOpen(false);
+    else return onExit();
+    requestAnimationFrame(restoreFocus);
   }
 
   const revealHint =
