@@ -7,6 +7,13 @@
 - Use the existing React, TypeScript, Rust and Tauri boundaries described in [architecture](docs/architecture.md). Keep workspace mutations in `useWorkspace` and validate before updating history, dirty state or the save target.
 - Keep performance runs local. Keep benchmark reports, build outputs and personal documents out of Git.
 
+## Branches and pull requests
+
+- Keep `main` releasable. Documentation, comments, copy and small visual changes that preserve behavior may go directly to `main`.
+- For bug fixes, features and refactors, use a short-lived branch from `main` and one pull request per fix, feature or coherent refactoring stage. Keep independent adjustments in separate commits.
+- Always use a pull request and review for changes to file formats, saving or recovery, regardless of size.
+- Before merging, review the full diff, resolve findings and verify that [CI](.github/workflows/ci.yml) passes on the latest revision. The maintainer may self-review and merge without a second approver.
+
 ## Compatibility and interfaces
 
 - The beta supports numeric native format **4 only**. `NATIVE_VERSION` in `src/types.ts` governs document JSON, recovery drafts and archive manifests. The app version and XMind extensions have separate lifecycles.
@@ -31,4 +38,6 @@
 - Run `npm run typecheck` and focused `node --test tests/<file>.test.js` checks for TypeScript changes. Use `tests/helpers/hooks.mjs` for controlled hooks and the real browser for focus, IME and layout.
 - Run `python tests/ui_smoke.py --scenario workspace` for menus and files. Use `metadata`, `launch`, `clipboard` or `zoom` for focused workflows. See [testing](docs/testing.md) for browser setup.
 - Before release run `npm run build`, `npm run test:all` and a native build on the target system. For performance-sensitive changes, compare production builds on the same machine using `npm run test:perf-ui` and `npm run test:benchmark`.
-- When a version change is requested, run `npm run version:bump -- X.Y.Z` with a higher numeric version. It checks local tags and queries `origin` when configured. Verify the five changed files and move the relevant changelog entries to a dated section. Commit, tag `vX.Y.Z` and push only as requested.
+- When a version change is requested, run `npm run version:bump -- X.Y.Z` with a higher numeric version. It checks local tags and queries `origin` when configured. Verify the five changed files and move the relevant changelog entries to a dated section.
+- Tag releases only on `main`. After merging, verify that CI passes on the exact `main` commit to tag and that its version matches `vX.Y.Z`. Pushing the tag starts the [release workflow](.github/workflows/release.yml) and creates a draft GitHub Release.
+- Push, open or merge pull requests, tag and publish only as requested.
