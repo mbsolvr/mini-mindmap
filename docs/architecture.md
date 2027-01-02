@@ -31,6 +31,12 @@ commands read outline text (`read_text`) and copy images (`copy_png`).
 Read failures use `CLIPBOARD_READ_FAILED` for browser fallback and
 `CLIPBOARD_TOO_LARGE` for a terminal size rejection.
 
+## Offline agent skill
+
+`skills/mini-mindmap/SKILL.md` guides an agent through knowledge design, research, conversation synthesis, visual explanations and revisions. The Node.js helper in `skills/mini-mindmap/scripts/` reads saved snapshots. It reuses the Markdown parser, search, topic operations, summaries, relations and native archive code. It has no connection to the live editor, Tauri, recovery data, history or save target.
+
+`scripts/build-skill.mjs` bundles the helper and its dependencies with esbuild, then packages the English instructions, guides, metadata, script and licenses. Only the resulting archive is portable outside the repository.
+
 ## Styles
 
 `style.css` is the stylesheet entry point. Its imports are ordered:

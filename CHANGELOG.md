@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an optional English agent skill for creating editable workspaces, reading saved maps as context and updating a separate copy. It supports Markdown outlines, structured edits, source links, summaries, relations and embedded images including GIFs. Build the standalone package with `npm run build:skill`.
+
 ## 0.5.1 — 2027-01-02
 
 - Rounded the bottom tabs to match the adjacent controls.

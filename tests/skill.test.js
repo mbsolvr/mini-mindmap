@@ -5,18 +5,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
 import { readArchive } from "../src/archive.ts";
 import { parseDocument } from "../src/model.ts";
 
 const script = fileURLToPath(new URL("../skills/mini-mindmap/scripts/minimap.mjs", import.meta.url));
 const fixture = name => readFileSync(new URL("./fixtures/reference." + name, import.meta.url));
 
-function session(t) {
+function session(t, bundled = false) {
   const cwd = mkdtempSync(join(tmpdir(), "mini mindmap "));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const file = name => join(cwd, name);
+  const helper = bundled ? file("minimap.mjs") : script;
   function run(...args) {
-    const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [helper, ...args], { cwd, encoding: "utf8" });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(result.stderr);
     return JSON.parse(result.stdout);
@@ -25,8 +27,34 @@ function session(t) {
     writeFileSync(file("plan.json"), JSON.stringify({ revision, operations }));
     return "plan.json";
   }
-  return { file, run, plan };
+  return { cwd, file, helper, run, plan };
 }
+
+test("packaged skill creates and revises an outline outside the source tree", async t => {
+  const { cwd, file, helper, run, plan } = session(t, true);
+  const build = fileURLToPath(new URL("../scripts/build-skill.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [build], { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const zip = await JSZip.loadAsync(readFileSync(file("build/mini-mindmap-skill.zip")));
+  const folder = zip.folder("mini-mindmap");
+  const skill = await folder.file("SKILL.md").async("string");
+  for (const [, path] of skill.matchAll(/\]\((references\/[^)]+)\)/g))
+    assert.ok(folder.file(path), path);
+  writeFileSync(helper, await folder.file("scripts/minimap.mjs").async("nodebuffer"));
+  writeFileSync(file("lesson.md"), "# 观察\n- 按需导入\n  > 离线运行\n- 重复");
+  const { revision } = run("create", "lesson.md", "-o", "one.minimap");
+  const view = run("read", "one.minimap", "--tab", "1");
+  const patch = plan([
+    { op: "remove", tab: 1, target: view.tree.children[1].key },
+    { op: "add_tab", content: "# Follow-up\n- Measure time" },
+  ], revision);
+  run("update", "one.minimap", patch, "-o", "two.minimap");
+  const { tabs } = parseDocument(await readArchive(readFileSync(file("two.minimap"), "base64")));
+  assert.equal(tabs.length, 2);
+  assert.equal(tabs[0].tree.text, "观察");
+  assert.deepEqual(tabs[0].tree.children, [view.tree.children[0]]);
+  assert.equal(tabs[0].tree.children[0].notes, "离线运行");
+});
 
 test("skill creates independent tabs, reads branches and exports attached media", async t => {
   const { file, run, plan } = session(t);

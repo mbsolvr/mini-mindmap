@@ -80,6 +80,14 @@ On Windows, double-click a `.minimap` file to open it in Mini Mindmap. If the ap
 
 New tabs and imports are limited to 100 tabs per workspace. Larger existing `.minimap` workspaces can still be opened, edited and saved (up to 9,999 tabs within the file budgets), but cannot grow while above 100 tabs. Each map supports up to 5,000 objects, 100 levels and 5,000 connections, and images up to 10 MiB each. A `.minimap` archive is limited to 256 MiB and 10,000 entries; its expanded document is limited to 268,435,456 UTF-16 code units. JSON parsing is limited to 100,000 objects/arrays and 512 nested containers; XMind XML uses a 100,000 markup delimiter budget, shared with its styles. Oversized files are rejected without truncating data. The editor and imports check the same whole-workspace structure budget before committing changes; an over-budget operation leaves the current workspace and history intact. Recovery uses the same document limits.
 
+## Mini Mindmap agent skill
+
+Use the [English skill](skills/mini-mindmap/SKILL.md) to create an editable workspace from a topic, discussion or source material. For example, ask “Turn this conversation into a Mini Mindmap with an overview, agreed decisions and open questions.” The agent can also read a saved file as context or make a targeted revision in a new file.
+
+With Node.js 22.18 or later, run `npm ci` and `npm run build:skill` from the repository. Extract `build/mini-mindmap-skill.zip` into your agent's skills directory, keeping the `mini-mindmap/` folder intact. The bundled helper needs only Node.js. The agent provides reasoning, optional research and illustration tools. No model credentials are configured in Mini Mindmap.
+
+The helper works with saved files only. [Document operations](skills/mini-mindmap/references/document-operations.md) covers the commands and examples. Save changes in the desktop editor before asking the agent to use them.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
