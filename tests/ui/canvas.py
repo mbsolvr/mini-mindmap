@@ -116,6 +116,13 @@ def presentation(ui):
     assert not ui.script("return document.querySelector('.presentation [aria-label=\"Reset view\"]').disabled")
     ui.press_key('0')
     assert ui.script("return document.querySelector('.presentation [aria-label=\"Reset view\"]').disabled")
+    ui.press_key('=')
+    ui.click('.presentation [aria-label="Reset view"]')
+    assert ui.script("return document.activeElement.matches('.presentation .selected')"), 'reset returns keyboard focus'
+    ui.press_key('\ue014')
+    assert focused('another'), 'arrows still work after clicking Reset view'
+    ui.press_key('\ue012')
+    assert focused('detail')
 
     ui.press_key('\ue017')  # Delete
     ui.script("""for(const key of ['s','z','t','f']) document.activeElement.dispatchEvent(

@@ -619,6 +619,7 @@ export default function Presentation({
     if (!view) return;
     cameraRef.current = autoCameraRef.current;
     applyCameraTransform(view, autoCameraRef.current, true);
+    restoreFocus();
     setManualView(false);
     wake();
   }
