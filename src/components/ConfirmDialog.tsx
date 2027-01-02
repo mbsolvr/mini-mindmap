@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useT } from "../i18n.ts";
 
 export interface Confirmation {
@@ -21,7 +21,8 @@ export default function ConfirmDialog({
   const ref = useRef<HTMLDialogElement>(null),
     t = useT();
   const save = prompt.save;
-  useEffect(() => {
+  // Close before removal so the browser returns focus to the invoking dialog.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
     return () => {

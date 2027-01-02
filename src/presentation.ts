@@ -30,6 +30,8 @@ export interface PresentationItem {
 export interface PresentationModel {
   rootKey: string;
   rootText: string;
+  rootNotes?: string;
+  rootLink?: PresentationItem["link"];
   items: PresentationItem[];
   topBranchKeys: string[];
   byKey: Map<string, PresentationItem>;
@@ -252,6 +254,8 @@ export function buildPresentationModel(
   return {
     rootKey: doc.tree.key,
     rootText: doc.tree.text,
+    rootNotes: doc.tree.notes?.trim() ? doc.tree.notes : undefined,
+    rootLink: safeNodeLink(doc.tree),
     items,
     topBranchKeys,
     byKey,

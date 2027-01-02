@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Make the central topic’s notes and links available from the overview.
 - Keep keyboard navigation available after clicking Reset view.
 - Keep laser clicks from changing topics, displaying notes or activating links and images.
 - Restore the original fullscreen state even when exiting during a fullscreen transition.
