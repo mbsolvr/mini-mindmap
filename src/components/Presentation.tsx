@@ -827,6 +827,8 @@ export default function Presentation({
         if (laser && dialog.current) {
           const rect = dialog.current.getBoundingClientRect();
           spawnPulse(event.clientX - rect.left, event.clientY - rect.top);
+          restoreFocus();
+          return;
         }
 
         const card = target.closest<HTMLElement>(topics);

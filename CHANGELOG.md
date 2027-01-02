@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep laser clicks from changing topics, displaying notes or activating links and images.
 - Restore the original fullscreen state even when exiting during a fullscreen transition.
 - Present summaries of independent topics once and omit them when all members are hidden or collapsed.
 
