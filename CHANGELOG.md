@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.5.1 — 2027-01-02
+
+- Rounded the bottom tabs to match the adjacent controls.
 - Removed **Copy AI prompt** from **File → Import**. Pasting a Markdown outline with `Ctrl+Shift+V` is still available.
 
 ## 0.5.0 — 2027-01-02
