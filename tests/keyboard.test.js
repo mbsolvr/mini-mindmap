@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { commands, fileItems, fileMenu, shortcut } from "../src/commands.ts";
 import { adjacentNode, isPlainEnter, deletesImage, workspaceShortcut } from "../src/keyboard.ts";
 const tree = { key: "r", children: [{ key: "a", collapsed: true, children: [{ key: "hidden", children: [] }] }, { key: "b", children: [] }] };
 
@@ -10,7 +11,7 @@ test("workspace shortcuts wrap and never interrupt IME or AltGr", () => {
   assert.equal(command("PageDown"), 1);
   assert.equal(command("9"), 3);
   assert.equal(command("1"), 0);
-  assert.equal(command("K", { ctrlKey: false, metaKey: true }), "k");
+  assert.equal(command("K", { ctrlKey: false, metaKey: true }), "allTabs");
   for (const options of [{ altKey: true }, { isComposing: true }, { keyCode: 229 }, { ctrlKey: false }, { shiftKey: true }])
     assert.equal(command("w", options), undefined);
 });
@@ -42,6 +43,30 @@ test("backspace removes an image only at the start of the text with no selection
   assert.equal(deletesImage(node, { ...event, currentTarget: { ...event.currentTarget, selectionStart: 1, selectionEnd: 1 } }), false);
   assert.equal(deletesImage(node, { ...event, key: "Delete" }), false);
   assert.equal(deletesImage(node, { ...event, key: "Delete", currentTarget: { value: "", selectionStart: 0, selectionEnd: 0 } }), true);
+});
+
+test("manual commands validate links before releasing the active editor", async (t) => {
+  const { commitEditor } = await import("../src/editor.ts");
+  const previous = { document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+  const events = [];
+  class Editor {
+    matches(selector) { return selector.includes(this.kind); }
+    blur() { events.push("blur"); }
+  }
+  const target = new Editor();
+  globalThis.HTMLElement = Editor;
+  globalThis.document = { activeElement: target };
+  t.after(() => Object.assign(globalThis, previous));
+  target.kind = ".tab-rename";
+  assert.equal(commitEditor(() => false), false);
+  assert.deepEqual(events, []);
+  assert.equal(commitEditor(() => { events.push("link"); return true; }), true);
+  assert.deepEqual(events, ["link", "blur"]);
+  target.kind = ".find-bar input";
+  assert.equal(commitEditor(), true);
+  assert.equal(events.length, 2);
+  assert.equal(commitEditor(() => true, target), true);
+  assert.equal(events.length, 3);
 });
 
 test("global shortcuts commit editing before save and preserve local rename undo", async () => {
@@ -118,4 +143,29 @@ test("zoom shortcuts accept plus, equals and keypad keys with Ctrl or Command an
       assert.equal(handleEditorShortcut(event, { zoom() { assert.fail('unexpected zoom'); } }), false);
     }
   } finally { Object.assign(globalThis, previous); }
+});
+
+test("displayed shortcuts are unique and dispatch workspace commands by identity", () => {
+  const seen = new Set();
+  for (const [id, command] of Object.entries(commands)) {
+    const parts = command.shortcut.split("+");
+    const event = { key: parts.at(-1).toLowerCase(), metaKey: parts.includes("Ctrl"),
+      altKey: parts.includes("Alt"), shiftKey: parts.includes("Shift") };
+    assert.equal(shortcut(event), command.shortcut);
+    assert.ok(!seen.has(command.shortcut), command.shortcut);
+    seen.add(command.shortcut);
+    if (["newWorkspace", "open", "newTab", "closeTab", "allTabs"].includes(id))
+      assert.equal(workspaceShortcut(event, 0, 4), id);
+  }
+});
+
+test("file menu routes each command once and keeps workspace exports separate", () => {
+  const ids = Object.values(fileMenu).flat().map(([id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  const actions = Object.fromEntries(ids.map(id => [id, () => id]));
+  const run = group => fileItems(group, actions).map(([, invoke]) => invoke());
+  assert.deepEqual(run("workspace"), ["newWorkspace", "open", "save", "saveAs"]);
+  assert.deepEqual(run("import"), ["importMaps", "importXmind", "pasteOutline", "copyPrompt"]);
+  assert.deepEqual(run("currentTab"), ["png", "svg", "pdf", "markdown", "exportTab"]);
+  assert.deepEqual(run("allTabs"), ["exportXmind"]);
 });

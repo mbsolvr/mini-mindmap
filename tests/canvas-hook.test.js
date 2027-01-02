@@ -1,7 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { transform } from "esbuild";
 import { hookRuntime, loadHook } from "./helpers/hooks.mjs";
 
 for (const height of [200, 1400]) {
@@ -55,17 +53,13 @@ for (const height of [200, 1400]) {
 }
 
 test("canvas distinguishes blank clicks from marquee selection", async () => {
-  const source = await readFile(new URL("../src/hooks/useCanvas.ts", import.meta.url), "utf8");
-  const compiled = await transform(source, { loader: "ts", format: "esm" });
-  const code = compiled.code.replace(/import \{([^}]+)\} from "react";/, 'const {$1} = globalThis.__canvasHookTest;')
-    .replaceAll('"../selection.ts"', `"${new URL("../src/selection.ts", import.meta.url).href}"`);
-  const previous = { hook: globalThis.__canvasHookTest, element: globalThis.Element, document: globalThis.document };
-  globalThis.__canvasHookTest = { useEffect() {}, useLayoutEffect() {}, useRef: value => ({ current: value }), useState: initial => [initial, () => {}] };
+  const previous = { element: globalThis.Element, document: globalThis.document };
+  const hooks = { useEffect() {}, useLayoutEffect() {}, useRef: value => ({ current: value }), useState: initial => [initial, () => {}] };
   globalThis.Element = class {};
   globalThis.document = { activeElement: null };
   let blank = 0, chosen;
   try {
-    const { useCanvas } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+    const { useCanvas } = await loadHook(new URL("../src/hooks/useCanvas.ts", import.meta.url), hooks);
     const viewKey = {};
     const canvas = useCanvas({ viewKey, inputs: { current: new Map() }, finishMotion() {}, isDragging: () => false, getRootKey: () => "root", getDocument: () => viewKey, onBlank: () => blank++, onSelectMany: keys => { chosen = keys; } });
     const pointer = { button: 0, pointerId: 1, clientX: 0, clientY: 0, target: {}, currentTarget: { setPointerCapture() {} }, preventDefault() {}, type: "pointerup" };
@@ -79,5 +73,5 @@ test("canvas distinguishes blank clicks from marquee selection", async () => {
     canvas.panEnd(pointer);
     assert.deepEqual(chosen, ["selected"]);
     assert.equal(blank, 1);
-  } finally { globalThis.__canvasHookTest = previous.hook; globalThis.Element = previous.element; globalThis.document = previous.document; }
+  } finally { globalThis.Element = previous.element; globalThis.document = previous.document; }
 });

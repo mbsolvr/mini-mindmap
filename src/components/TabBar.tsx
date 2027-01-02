@@ -1,3 +1,4 @@
+import { commands } from "../commands.ts";
 import { isComposingKey } from "../keyboard.ts";
 import { tabViewKey } from "../model.ts";
 import { fitContextMenu } from "../contextMenu.ts";
@@ -72,7 +73,7 @@ export default function TabBar({
       () => onReorder(target, target + 2),
       target === tabs.length - 1,
     ],
-    ["Close tab", () => onClose(target), tabs.length === 1],
+    [commands.closeTab.name, () => onClose(target), tabs.length === 1],
   ];
   const dragged = useRef<{ index: number; tab: Props["tabs"][number] } | null>(
     null,
@@ -327,7 +328,7 @@ export default function TabBar({
                 {tabs.length > 1 && (
                   <button
                     className="tab-close"
-                    aria-label={t("Close tab")}
+                    aria-label={t(commands.closeTab.name)}
                     onClick={() => onClose(index)}
                   >
                     ×
@@ -340,8 +341,8 @@ export default function TabBar({
       </div>
       <button
         className="new-tab"
-        aria-label={t("New tab")}
-        title={t("New tab") + " (Ctrl+T)"}
+        aria-label={t(commands.newTab.name)}
+        title={t(commands.newTab.name) + " (" + commands.newTab.shortcut + ")"}
         onClick={onAdd}
       >
         ＋

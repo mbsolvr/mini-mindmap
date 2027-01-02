@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { commitEditor } from "../editor.ts";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { AUTO_SAVE_KEY, readAutoSave, shouldAutoSave } from "../autosave.ts";
 import {
@@ -13,24 +13,17 @@ import type { Workspace } from "../types.ts";
 import { invoke } from "../tauri.ts";
 import { createArchive, readArchive } from "../archive.ts";
 import { readXmind } from "../xmind.ts";
-import { validateTabCount } from "../limits.ts";
-import { checkWorkspaceBudget } from "../parseBudget.ts";
+import type { workspaceFileActions } from "./useWorkspace.ts";
 import type { Confirmation } from "../components/ConfirmDialog.tsx";
 import { useRecovery } from "./useRecovery.ts";
 
 interface Options {
   workspace: Workspace;
-  setWorkspace: Dispatch<SetStateAction<Workspace>>;
+  fileActions: ReturnType<typeof workspaceFileActions>;
   workspaceRef: RefObject<Workspace>;
-  savedRef: RefObject<boolean>;
-  historyRef: RefObject<Workspace[]>;
-  redoRef: RefObject<Workspace[]>;
   dirtyRef: RefObject<boolean>;
-  updateDirty: () => void;
   openingRef: RefObject<boolean>;
   pathRef: RefObject<string>;
-  markTabsSaved: (workspace: Workspace) => void;
-  recordHistory: (workspace: Workspace) => void;
   commitLink?: () => boolean;
   linkDraft?: boolean;
   confirm: (prompt: Confirmation) => Promise<boolean>;
@@ -40,21 +33,15 @@ interface Options {
 }
 export function useDocumentFile({
   workspace,
-  setWorkspace,
+  fileActions,
   workspaceRef,
-  savedRef,
-  historyRef,
-  redoRef,
   dirtyRef,
-  updateDirty,
   openingRef,
   pathRef,
   setStatus,
   setError,
   onOpened,
   confirm,
-  markTabsSaved,
-  recordHistory,
   commitLink,
   linkDraft,
 }: Options) {
@@ -87,19 +74,6 @@ export function useDocumentFile({
     busyRef.current = value;
     setBusy(value);
   }
-  function commitEditor() {
-    if (commitLink?.() === false) return false;
-    const editor = globalThis.document?.activeElement;
-    if (
-      editor &&
-      editor instanceof HTMLElement &&
-      editor.matches(
-        ".tab-rename, .relation-editor, .node-text textarea, .floating-note textarea, .summary-text, .topic-inspector textarea",
-      )
-    )
-      flushSync(() => editor.blur());
-    return true;
-  }
   const recovery = useRecovery({
     workspace,
     workspaceRef,
@@ -110,12 +84,7 @@ export function useDocumentFile({
     working,
     setError,
     restore: (recovered) => {
-      workspaceRef.current = recovered;
-      savedRef.current = false;
-      historyRef.current = [];
-      redoRef.current = [];
-      updateDirty();
-      setWorkspace(recovered);
+      fileActions.replaceWorkspace(recovered, "recovery");
       onOpened(recovered.tabs[recovered.active].tree.key);
       setStatus("Recovered draft · Save the file");
     },
@@ -165,10 +134,8 @@ export function useDocumentFile({
         setStatus("Save durability unconfirmed · Auto-save paused");
         return false;
       }
-      savedRef.current = true;
-      markTabsSaved(snapshot);
+      fileActions.markSaved(snapshot);
       pausedRef.current = false;
-      updateDirty();
       setStatus(
         dirtyRef.current ? "Waiting to save further changes" : "Saved to file",
       );
@@ -179,18 +146,6 @@ export function useDocumentFile({
       setStatus("Auto-save paused");
       return false;
     }
-  }
-  function appendMaps(imported: Workspace) {
-    const previous = workspaceRef.current;
-    validateTabCount(previous.tabs.length + imported.tabs.length);
-    const next = {
-      ...previous,
-      tabs: [...previous.tabs, ...imported.tabs],
-      active: previous.tabs.length + imported.active,
-    };
-    checkWorkspaceBudget(next.tabs);
-    recordHistory(previous);
-    workspaceRef.current = next;
   }
   async function openFile(
     mode: "launch" | "open" | "import",
@@ -203,10 +158,10 @@ export function useDocumentFile({
     let received = false;
     try {
       if (!launched) {
-        if (!commitEditor()) return false;
+        if (!commitEditor(commitLink)) return false;
         openingRef.current = true;
       }
-      let file: { name: string; contents: string } | null;
+      let file: OpenedFile | null;
       if (launched) {
         const result = await invoke("open_launched");
         if (!result) return false;
@@ -224,7 +179,7 @@ export function useDocumentFile({
       received = true;
       if (launched) {
         // The native queue already advanced. Keep the file and its pending save target together.
-        while (composingRef.current || !commitEditor()) {
+        while (composingRef.current || !commitEditor(commitLink)) {
           await new Promise<void>((resolve) => {
             resumeLaunch.current = resolve;
           });
@@ -235,7 +190,7 @@ export function useDocumentFile({
         parseDocument(await readArchive(file.contents)),
       );
       if (mode === "import") {
-        appendMaps(data);
+        fileActions.appendMaps(data);
       } else {
         if (
           dirtyRef.current &&
@@ -252,15 +207,9 @@ export function useDocumentFile({
         const openedPath = await invoke("accept_open");
         pathRef.current = openedPath;
         setPath(openedPath);
-        workspaceRef.current = data;
-        savedRef.current = true;
-        markTabsSaved(data);
-        historyRef.current = [];
-        redoRef.current = [];
+        fileActions.replaceWorkspace(data, "clean");
         pausedRef.current = false;
       }
-      updateDirty();
-      setWorkspace(workspaceRef.current);
       onOpened(workspaceRef.current.tabs[workspaceRef.current.active].tree.key);
       setStatus(mode === "import" ? "Map imported" : "File opened");
     } catch (cause) {
@@ -283,7 +232,7 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      if (!commitEditor()) return;
+      if (!commitEditor(commitLink)) return;
       openingRef.current = true;
       if (
         dirtyRef.current &&
@@ -300,14 +249,8 @@ export function useDocumentFile({
       await invoke("clear_target");
       pathRef.current = "";
       setPath("");
-      workspaceRef.current = next;
-      savedRef.current = true;
-      markTabsSaved(next);
-      historyRef.current = [];
-      redoRef.current = [];
+      fileActions.replaceWorkspace(next, "clean");
       pausedRef.current = false;
-      updateDirty();
-      setWorkspace(next);
       onOpened(next.tabs[0].tree.key);
       setStatus("Choose a save location after making changes");
       await recovery
@@ -328,15 +271,13 @@ export function useDocumentFile({
     working(true);
     setError("");
     try {
-      if (!commitEditor()) return;
+      if (!commitEditor(commitLink)) return;
       openingRef.current = true;
       const file = await invoke("import_xmind");
       if (!file) return;
       const { workspace: imported, limited } = await readXmind(file.contents);
-      appendMaps(imported);
+      fileActions.appendMaps(imported);
       const next = workspaceRef.current;
-      updateDirty();
-      setWorkspace(next);
       onOpened(next.tabs[next.active].tree.key);
       setStatus("XMind imported");
       if (limited)
@@ -447,7 +388,7 @@ export function useDocumentFile({
         closing = true;
         void (async () => {
           try {
-            const committed = commitEditor();
+            const committed = commitEditor(commitLink);
             if (
               (!committed || dirtyRef.current || busyRef.current) &&
               !(await confirmRef.current({

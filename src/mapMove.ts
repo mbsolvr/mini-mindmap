@@ -1,3 +1,4 @@
+import { MAX_COORDINATE, MAX_MAP_DEPTH } from "./limits.ts";
 import {
   containsNode,
   findNode,
@@ -149,8 +150,8 @@ export function moveMapTopics(
         !p ||
         !Number.isFinite(p.x) ||
         !Number.isFinite(p.y) ||
-        Math.abs(p.x) > 100000 ||
-        Math.abs(p.y) > 100000
+        Math.abs(p.x) > MAX_COORDINATE ||
+        Math.abs(p.y) > MAX_COORDINATE
       );
     })
   )
@@ -216,7 +217,7 @@ export function moveMapTopics(
   }
   function tooDeep(node: MindNode, depth: number): boolean {
     return (
-      depth > 100 || node.children.some((child) => tooDeep(child, depth + 1))
+      depth > MAX_MAP_DEPTH || node.children.some((child) => tooDeep(child, depth + 1))
     );
   }
   if (

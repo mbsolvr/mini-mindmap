@@ -1,6 +1,7 @@
+import { loadFileHook } from "./helpers/files.mjs";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hookRuntime, loadHook, deferred } from './helpers/hooks.mjs';
+import { hookRuntime, deferred } from './helpers/hooks.mjs';
 import { sameSnapshot } from '../src/model.ts';
 import { richWorkspace } from './samples.mjs';
 
@@ -18,10 +19,7 @@ async function setup(t, config = {}) {
     calls.push(command);
     return config.invoke?.(command, args);
   } } } };
-  const { useDocumentFile } = await loadHook(new URL('../src/hooks/useDocumentFile.ts', import.meta.url), runtime.hooks, {
-    'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
-    'import { useRecovery } from "./useRecovery.ts";': 'const useRecovery = () => ({ flush: () => window.__TAURI__.core.invoke("clear_recovery") });',
-  });
+  const useDocumentFile = await loadFileHook(runtime.hooks, true);
   const options = { workspace, workspaceRef, savedRef, pathRef, dirtyRef, openingRef, historyRef, redoRef,
     markTabsSaved: value => { savedWorkspace = value; marked.push(value); }, onOpened: key => selected.push(key),
     updateDirty() { dirtyRef.current = !savedRef.current || !sameSnapshot(workspaceRef.current, savedWorkspace); },

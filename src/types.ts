@@ -71,14 +71,16 @@ export interface MapContent {
   floatingTopics?: FloatingTopic[];
   floatingNotes?: FloatingNote[];
 }
+export const NATIVE_VERSION = 4;
+
 export interface MapDocument extends MapContent {
   format: "mini-mindmap";
-  version: 2;
+  version: typeof NATIVE_VERSION;
   type: "map";
 }
 export interface Workspace {
   format: "mini-mindmap";
-  version: 2;
+  version: typeof NATIVE_VERSION;
   type: "workspace";
   active: number;
   tabs: MapContent[];

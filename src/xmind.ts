@@ -1,6 +1,10 @@
+import { NATIVE_VERSION } from "./types.ts";
 import { makeKey, parseDocument } from "./model.ts";
 import {
   MAX_IMAGE_BYTES,
+  MAX_DOCUMENT_CHARS,
+  MAX_ENTRIES,
+  validateMapSize,
   validateTabCount,
   validateRelationCount,
 } from "./limits.ts";
@@ -8,8 +12,6 @@ import { checkParseBudget } from "./parseBudget.ts";
 import {
   openZip,
   validateZip,
-  MAX_ARCHIVE_BYTES,
-  MAX_ENTRIES,
   TOO_LARGE,
 } from "./zip.ts";
 import { readXmindXml } from "./xmindXml.ts";
@@ -102,7 +104,7 @@ export async function readXmind(
   async function text(path: string): Promise<string> {
     const result = new TextDecoder().decode(await read(path));
     documentChars += result.length;
-    if (documentChars + expandedImages > MAX_ARCHIVE_BYTES)
+    if (documentChars + expandedImages > MAX_DOCUMENT_CHARS)
       throw new Error(TOO_LARGE);
     return result;
   }
@@ -143,10 +145,7 @@ export async function readXmind(
     const importedKeys = new WeakMap<object, string>();
     let count = 0;
     function walk(raw: unknown, depth: number): MindNode {
-      if (++count > 5000 || depth > 100)
-        throw new Error(
-          "A map can contain at most 5000 objects and 100 levels",
-        );
+      validateMapSize(++count, depth);
       const topic = object(raw),
         native = topic[LOCAL] == null ? null : object(topic[LOCAL]);
       const key = topic.id == null ? makeKey() : title(topic.id);
@@ -238,7 +237,7 @@ export async function readXmind(
         imageTasks.push(async () => {
           const data = await read(path, MAX_IMAGE_BYTES);
           expandedImages += Math.ceil(data.length / 3) * 4;
-          if (expandedImages + documentChars > MAX_ARCHIVE_BYTES)
+          if (expandedImages + documentChars > MAX_DOCUMENT_CHARS)
             throw new Error(TOO_LARGE);
           if (!imageSources.has(path)) {
             const ext = path.split(".").pop()!.toLowerCase();
@@ -389,12 +388,12 @@ export async function readXmind(
   }
   const serialized = JSON.stringify({
     format: "mini-mindmap",
-    version: 2,
+    version: NATIVE_VERSION,
     type: "workspace",
     active,
     tabs,
   });
-  if (serialized.length > MAX_ARCHIVE_BYTES) throw new Error(TOO_LARGE);
+  if (serialized.length > MAX_DOCUMENT_CHARS) throw new Error(TOO_LARGE);
   const workspace = parseDocument(serialized) as Workspace;
   return { workspace, limited };
 }
@@ -403,7 +402,7 @@ export async function createXmind(
   workspace: Workspace,
 ): Promise<{ contents: string; limited: boolean }> {
   const text = JSON.stringify(workspace);
-  if (text.length > MAX_ARCHIVE_BYTES) throw new Error(TOO_LARGE);
+  if (text.length > MAX_DOCUMENT_CHARS) throw new Error(TOO_LARGE);
   const checked = parseDocument(text) as Workspace;
   validateTabCount(checked.tabs.length);
   const { default: JSZip } = await import("jszip");

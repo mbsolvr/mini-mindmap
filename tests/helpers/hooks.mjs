@@ -1,3 +1,6 @@
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { compileFunction } from "node:vm";
 import { readFile } from "node:fs/promises";
 import { transform } from "esbuild";
 
@@ -60,30 +63,21 @@ export function hookRuntime() {
   };
 }
 
-let nextModule = 0;
-export async function loadHook(file, hooks, replacements = {}) {
-  const source = await readFile(file, "utf8");
-  const compiled = await transform(source, { loader: "ts", format: "esm" });
-  const id = nextModule++;
-  globalThis.__miniHookTests ||= new Map();
-  globalThis.__miniHookTests.set(id, hooks);
-  let code = compiled.code.replace(
-    /import \{([^}]+)\} from "react";/,
-    `const {$1} = globalThis.__miniHookTests.get(${id});`,
-  );
-  for (const [before, after] of Object.entries(replacements))
-    code = code.replace(before, after);
-  code = code.replace(
-    /from "(\.\.?\/[^\"]+)"/g,
-    (_, path) => `from ${JSON.stringify(new URL(path, file).href)}`,
-  );
-  try {
-    return await import(
-      `data:text/javascript;base64,${Buffer.from(code).toString("base64")}#${id}`
-    );
-  } finally {
-    globalThis.__miniHookTests.delete(id);
-  }
+// Override direct dependencies by module name without rewriting source or sharing globals.
+export async function loadHook(file, react, mocks = {}) {
+  const require = createRequire(file);
+  const { code } = await transform(await readFile(file, "utf8"), {
+    loader: file.pathname.endsWith(".tsx") ? "tsx" : "ts",
+    format: "cjs",
+  });
+  const dependencies = { react, ...mocks };
+  const resolve = (name) =>
+    Object.hasOwn(dependencies, name) ? dependencies[name] : require(name);
+  const module = { exports: {} };
+  compileFunction(code, ["module", "require", "React"], {
+    filename: fileURLToPath(file),
+  })(module, resolve, react);
+  return module.exports;
 }
 
 export function deferred() {

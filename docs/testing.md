@@ -16,11 +16,31 @@ Run `npm run test:all` and `npm run build` before changing editing behavior, sto
 | Browser | Real React, DOM layout, keyboard and pointer events, editing, group moves, inline labels, cancellation, menus, exports, recovery, simulated file launches, and Japanese/Korean settings across all themes and page reloads. Uncaught errors and rejected promises fail the test. |
 | Rust | Real temporary files test atomic replacement, external changes, interrupted writes, invalid data, directory synchronization failure, single-instance locking, and export validation. |
 
-The hook test helper controls state and effect boundaries without a DOM. It complements the browser suite; it is not a replacement for React integration tests.
+`tests/helpers/hooks.mjs` controls state and effect boundaries without a DOM.
+It uses the declared esbuild development dependency to load a hook or component
+with local dependency mocks. Prefer pure model tests for data transformations
+and browser scenarios for focus, input composition and pointer behavior.
+
+`tests/archive.test.js` reads a fixed v4 reference workspace and checks round trips
+and unsupported versions. Recovery tests cover both malformed and v2 drafts.
+The TypeScript and Rust suites read shared byte limits from `tests/fixtures/limits.json`.
+The version bump tests use temporary copies and a local Git repository as origin.
 
 ## Commands
 
-- `npm test`: model, archive, command, hook, and rendering tests.
+Run `python tests/ui_smoke.py` for all browser scenarios. For a focused check
+use `python tests/ui_smoke.py --scenario clipboard`. Other choices are
+`metadata`, `launch`, `zoom` and `workspace`. Each choice starts with a fresh
+profile. The test server disables Vite file watching to avoid scanning build
+outputs or reloading a scenario mid-run. Start a new run after changing source.
+Startup reads the v4 reference file before timing interactions, so the
+first download of the ZIP module has its own check. The workspace scenario
+keeps its canvas, file and tab steps together
+because later steps use the maps created earlier. Browser helpers and the
+simulated desktop bridge live in `tests/ui/browser.py`.
+
+- `npm run typecheck` runs the strict compiler and the negative desktop command checks in `tests/tauri.types.ts`.
+- `npm test` runs model, archive, command, hook, rendering and release tooling tests.
 - `npm run test:ui`: browser regression with an isolated Chromium profile and a simulated Tauri bridge. Requires Chromium and a matching ChromeDriver on `PATH`; `CHROME_BIN` and `CHROMEDRIVER_BIN` can select the browser and matching driver. Poppler tools enable additional PDF checks when available.
 - `npm run test:stress`: 200 edit/move/save/open cycles on a 2001-topic map. Set `MINIMAP_STRESS_CYCLES` to a value from 1 to 10000 for a longer run.
 - `cargo test --offline --manifest-path src-tauri/Cargo.toml`: Rust storage and desktop-boundary tests, using cached dependencies.

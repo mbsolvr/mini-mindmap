@@ -16,7 +16,7 @@ async function measure(fn) {
 }
 const results = [];
 for (const count of [100, 1000, 5000]) {
-  const map = wideMap(count), input = JSON.stringify({ format: 'mini-mindmap', version: 2, type: 'map', ...map });
+  const map = wideMap(count), input = JSON.stringify({ format: 'mini-mindmap', version: 4, type: 'map', ...map });
   const archive = await createArchive(input);
   results.push({ scenario: `wide-${count}`, nodes: count, archive_bytes: Buffer.byteLength(archive, 'base64'),
     edit: await measure(() => updateNode(map.tree, `n${count - 2}`, node => ({ ...node, text: 'changed' }))),

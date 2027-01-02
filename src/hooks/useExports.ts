@@ -1,3 +1,4 @@
+import { commitEditor } from "../editor.ts";
 import { useEffect, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { flushSync } from "react-dom";
@@ -10,6 +11,7 @@ import { createArchive } from "../archive.ts";
 import { serializeWorkspace } from "../model.ts";
 
 interface Options {
+  commitLink?: () => boolean;
   workspaceRef: RefObject<Workspace>;
   mapRef: RefObject<HTMLDivElement | null>;
   canvasRef: RefObject<HTMLElement | null>;
@@ -24,6 +26,7 @@ interface Options {
   t: (text: string) => string;
 }
 export function useExports({
+  commitLink,
   workspaceRef,
   mapRef,
   canvasRef,
@@ -40,121 +43,131 @@ export function useExports({
   const [printDocument, setPrintDocument] = useState<
     (MapContent & { date: string }) | null
   >(null);
-  async function exportImage(format: "png" | "svg", clipboard = false) {
-    if (busyRef.current || composingRef.current) return;
-    finishMotion();
+  async function runExport(
+    task: () => Promise<void>,
+    onError: (cause: unknown) => void,
+    releaseFocus?: Element | null,
+  ) {
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink, releaseFocus))
+      return;
     working(true);
     setError("");
     try {
-      if (!mapRef.current || !canvasRef.current)
-        throw new Error("Canvas is not ready");
-      const { svg, width, height } = makeSvg(
-        mapRef.current,
-        canvasRef.current,
-        zoom,
-      );
-      const data = format === "svg" ? svg : await pngBase64(svg, width, height);
-      if (clipboard) {
-        await invoke("copy_png", { data });
-        setStatus("PNG copied to clipboard");
-      } else if (await invoke("export_file", { format, data }))
-        setStatus(`${format.toUpperCase()} image exported`);
+      await task();
     } catch (cause) {
-      setError(
-        `${clipboard ? "Copy image failed: " : "Image export failed: "}${String(cause)}`,
-      );
+      onError(cause);
     } finally {
       working(false);
       setEpoch((value) => value + 1);
     }
   }
-  async function exportMarkdown() {
-    if (busyRef.current || composingRef.current) return;
-    working(true);
-    setError("");
-    try {
-      const map = workspaceRef.current.tabs[workspaceRef.current.active];
-      const data = toMarkdown(
-        map.tree,
-        map.floatingTopics,
-        map.floatingNotes,
-        t,
-      );
-      if (await invoke("export_file", { format: "md", data }))
-        setStatus("Markdown exported");
-    } catch (cause) {
-      setError(`Markdown export failed: ${String(cause)}`);
-    } finally {
-      working(false);
-      setEpoch((value) => value + 1);
-    }
-  }
-  async function exportPdf() {
-    if (busyRef.current || composingRef.current) return;
-    working(true);
-    setError("");
-    try {
-      const now = new Date(),
-        date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      flushSync(() =>
-        setPrintDocument({
-          ...workspaceRef.current.tabs[workspaceRef.current.active],
-          date,
-        }),
-      );
-      await Promise.all(
-        Array.from(
-          document.querySelectorAll<HTMLImageElement>(".print-document img"),
-          (image) => image.decode(),
-        ),
-      );
-      if (document.fonts) await document.fonts.ready;
-      await window.print();
-      setStatus("Choose Save to File in the print dialog to export a PDF");
-    } catch (cause) {
-      setPrintDocument(null);
-      setError(`PDF export failed: ${String(cause)}`);
-    } finally {
-      working(false);
-      setEpoch((value) => value + 1);
-    }
-  }
-  async function exportArchive(index?: number) {
-    if (busyRef.current || composingRef.current) return;
-    working(true);
-    setError("");
-    try {
-      const editor = document.activeElement;
-      if (editor instanceof HTMLElement) flushSync(() => editor.blur());
-      const ws = workspaceRef.current;
-      if (index !== undefined) {
-        if (!ws.tabs[index]) return;
-        const data = await createArchive(
-          serializeWorkspace({ ...ws, tabs: [ws.tabs[index]], active: 0 }),
+
+  function exportImage(format: "png" | "svg", clipboard = false) {
+    return runExport(
+      async () => {
+        finishMotion();
+        if (!mapRef.current || !canvasRef.current)
+          throw new Error("Canvas is not ready");
+        const { svg, width, height } = makeSvg(
+          mapRef.current,
+          canvasRef.current,
+          zoom,
         );
-        if (await invoke("export_file", { format: "minimap", data }))
-          setStatus("Tab exported");
-        return;
-      }
-      const { contents, limited } = await createXmind(ws);
-      if (await invoke("export_file", { format: "xmind", data: contents })) {
-        setStatus("XMind exported");
-        if (limited)
-          setError(
-            "Some summaries or connection curves use Mini Mindmap extensions and may look different in XMind.",
-          );
-      }
-    } catch (cause) {
-      setError(
-        index === undefined
-          ? `XMind export failed: ${String(cause)}`
-          : String(cause),
-      );
-    } finally {
-      working(false);
-      setEpoch((value) => value + 1);
-    }
+        const data = format === "svg" ? svg : await pngBase64(svg, width, height);
+        if (clipboard) {
+          await invoke("copy_png", { data });
+          setStatus("PNG copied to clipboard");
+        } else if (await invoke("export_file", { format, data }))
+          setStatus(`${format.toUpperCase()} image exported`);
+      },
+      (cause) => {
+        setError(
+          `${clipboard ? "Copy image failed: " : "Image export failed: "}${String(cause)}`,
+        );
+      },
+    );
   }
+
+  function exportMarkdown() {
+    return runExport(
+      async () => {
+        const map = workspaceRef.current.tabs[workspaceRef.current.active];
+        const data = toMarkdown(
+          map.tree,
+          map.floatingTopics,
+          map.floatingNotes,
+          t,
+        );
+        if (await invoke("export_file", { format: "md", data }))
+          setStatus("Markdown exported");
+      },
+      (cause) => {
+        setError(`Markdown export failed: ${String(cause)}`);
+      },
+    );
+  }
+
+  function exportPdf() {
+    return runExport(
+      async () => {
+        const now = new Date(),
+          date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        flushSync(() =>
+          setPrintDocument({
+            ...workspaceRef.current.tabs[workspaceRef.current.active],
+            date,
+          }),
+        );
+        await Promise.all(
+          Array.from(
+            document.querySelectorAll<HTMLImageElement>(".print-document img"),
+            (image) => image.decode(),
+          ),
+        );
+        if (document.fonts) await document.fonts.ready;
+        await window.print();
+        setStatus("Choose Save to File in the print dialog to export a PDF");
+      },
+      (cause) => {
+        setPrintDocument(null);
+        setError(`PDF export failed: ${String(cause)}`);
+      },
+    );
+  }
+
+  function exportArchive(index?: number) {
+    return runExport(
+      async () => {
+        const ws = workspaceRef.current;
+        if (index !== undefined) {
+          if (!ws.tabs[index]) return;
+          const data = await createArchive(
+            serializeWorkspace({ ...ws, tabs: [ws.tabs[index]], active: 0 }),
+          );
+          if (await invoke("export_file", { format: "minimap", data }))
+            setStatus("Tab exported");
+          return;
+        }
+        const { contents, limited } = await createXmind(ws);
+        if (await invoke("export_file", { format: "xmind", data: contents })) {
+          setStatus("XMind exported");
+          if (limited)
+            setError(
+              "Some summaries or connection curves use Mini Mindmap extensions and may look different in XMind.",
+            );
+        }
+      },
+      (cause) => {
+        setError(
+          index === undefined
+            ? `XMind export failed: ${String(cause)}`
+            : String(cause),
+        );
+      },
+      globalThis.document?.activeElement,
+    );
+  }
+
   useEffect(() => {
     const clear = () => setPrintDocument(null);
     window.addEventListener("afterprint", clear);

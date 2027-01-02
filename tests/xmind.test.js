@@ -62,13 +62,13 @@ test('external summaries use generated keys when their member topics omit IDs', 
 });
 
 test('independent topics retain their full 100-level depth on round trip', async () => {
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0,
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0,
     tabs: [{ tree: { key: 'root', text: 'Root', children: [] }, floatingTopics: [{ x: 200, y: 0, tree: deepMap(100).tree }] }] };
   assert.deepEqual((await readXmind((await createXmind(workspace)).contents)).workspace, workspace);
 });
 
 test('export keeps web links and reports unsupported file links as limited', async () => {
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0,
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0,
     tabs: [{ tree: { key: 'root', text: 'Notes', link: { url: 'file:///tmp/notes.md' }, children: [
       { key: 'http', text: 'HTTP', children: [], link: { url: 'http://example.com', label: 'Example' } },
       { key: 'https', text: 'HTTPS', children: [], link: { url: 'https://example.com' } },
@@ -137,7 +137,7 @@ test('imports external JSON with multiple sheets, floating topics, styles, links
 test('exports standard summary ranges and preserves arbitrary native summary membership and child order', async () => {
   const node = key => ({ key, text: key, children: [] });
   const map = { tree: { ...node('r'), layout: 'logic', children: [node('s'), node('a'), node('b')], summaries: [{ key: 's', topics: ['a', 'b'] }] } };
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0, tabs: [map] };
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0, tabs: [map] };
   const exported = await createXmind(workspace);
   assert.equal(exported.limited, false);
   const zip = await JSZip.loadAsync(exported.contents, { base64: true });
@@ -153,7 +153,7 @@ test('exports standard summary ranges and preserves arbitrary native summary mem
 });
 
 test('compressed text is compact and 5000 topics import without changing their IDs', async () => {
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0, tabs: [wideMap(5000)] };
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0, tabs: [wideMap(5000)] };
   const { contents } = await createXmind(workspace);
   assert.ok(Buffer.from(contents, 'base64').length < JSON.stringify(workspace).length / 2);
   assert.deepEqual((await readXmind(contents)).workspace, workspace);
@@ -161,7 +161,7 @@ test('compressed text is compact and 5000 topics import without changing their I
 
 test('unbalanced maps use XMind branch ordering and restore native child order', async () => {
   const node = (key, side) => ({ key, text: key, children: [], ...(side ? { side } : {}) });
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0,
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0,
     tabs: [{ tree: { ...node('r'), children: [node('left', 'left'), node('right', 'right')] } }] };
   const { contents } = await createXmind(workspace);
   const zip = await JSZip.loadAsync(contents, { base64: true });
@@ -178,7 +178,7 @@ test('unbalanced maps use XMind branch ordering and restore native child order',
 
 test('summary ranges account for summary titles that remain ordinary XMind topics', async () => {
   const node = key => ({ key, text: key, children: [] });
-  const workspace = { format: 'mini-mindmap', version: 2, type: 'workspace', active: 0, tabs: [{
+  const workspace = { format: 'mini-mindmap', version: 4, type: 'workspace', active: 0, tabs: [{
     tree: { ...node('r'), layout: 'logic', children: [node('cross-summary'), node('a'), node('b'), node('summary'), node('c')],
       summaries: [{ key: 'cross-summary', topics: ['c', 'floating'] }, { key: 'summary', topics: ['a', 'b'] }] },
     floatingTopics: [{ x: 0, y: 0, tree: node('floating') }],

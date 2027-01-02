@@ -5,8 +5,21 @@ import { parseDocument, updateNode } from '../src/model.ts';
 import { moveMapTopics } from '../src/mapMove.ts';
 import { removeMapTopic } from '../src/mapOperations.ts';
 import { toMarkdown } from '../src/markdown.ts';
-import { validateMapLimits } from '../src/limits.ts';
+import { clampCoordinate, validRelationControls, MAX_ARCHIVE_BYTES, MAX_CLIPBOARD_BYTES, validateMapLimits } from '../src/limits.ts';
+import limits from './fixtures/limits.json' with { type: 'json' };
 import { deepMap, richWorkspace, wideMap } from './samples.mjs';
+
+test('editor limits match the native file and clipboard contract', () => {
+  assert.equal(MAX_ARCHIVE_BYTES, limits.archiveBytes);
+  assert.equal(MAX_CLIPBOARD_BYTES, limits.clipboardBytes);
+});
+
+test('drag positions at either canvas edge are valid when reopened', () => {
+  const start = { x: clampCoordinate(-100001), y: clampCoordinate(100001) };
+  assert.deepEqual(start, { x: -100000, y: 100000 });
+  assert.ok(validRelationControls({ start, end: start }));
+  assert.ok(!validRelationControls({ start, end: { ...start, x: start.x - 1 } }));
+});
 
 test('complex workspace survives editing, cross-tree moves and archive round trips', async () => {
   const source = richWorkspace();
@@ -30,7 +43,7 @@ test('complex workspace survives editing, cross-tree moves and archive round tri
 });
 
 test('supported node count and depth boundaries remain consistent', () => {
-  const map = tree => JSON.stringify({ format: 'mini-mindmap', version: 2, type: 'map', ...tree });
+  const map = tree => JSON.stringify({ format: 'mini-mindmap', version: 4, type: 'map', ...tree });
   assert.equal(parseDocument(map(wideMap(5000))).tree.children.length, 4999);
   assert.doesNotThrow(() => parseDocument(map(deepMap(100))));
   assert.throws(() => parseDocument(map(deepMap(101))), /complex/);
@@ -61,7 +74,7 @@ test('seeded repeated moves preserve every topic, connection and saved structure
     assert.equal(map.tree.relations[0].to, 'n1');
     validateMapLimits(map);
     if (i % 20 === 0) {
-      const doc = { format: 'mini-mindmap', version: 2, type: 'map', ...map };
+      const doc = { format: 'mini-mindmap', version: 4, type: 'map', ...map };
       const restored = parseDocument(await readArchive(await createArchive(JSON.stringify(doc))));
       assert.deepEqual(allKeys(restored).sort(), expected);
       assert.deepEqual(restored.tree.relations, map.tree.relations);

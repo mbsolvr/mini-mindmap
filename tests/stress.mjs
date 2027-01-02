@@ -13,7 +13,7 @@ for (let i = 0; i < cycles; i++) {
   const key = `n${i % 500}-0`, destination = `p${(i + 1) % 500}`;
   tree = updateNode(tree, key, current => ({ ...current, text: `Revision ${i} 测试` }));
   tree = moveNode(tree, key, destination, "inside");
-  const expected = { format: "mini-mindmap", version: 2, type: "map", tree };
+  const expected = { format: "mini-mindmap", version: 4, type: "map", tree };
   const restored = parseDocument(await readArchive(await createArchive(JSON.stringify(expected))));
   assert.deepEqual(restored, expected);
   tree = restored.tree;

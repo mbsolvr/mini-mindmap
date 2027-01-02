@@ -1,8 +1,13 @@
+import { NATIVE_VERSION } from "./types.ts";
 import type { Document, MapContent, MindNode, TextStyle } from "./types.ts";
 import { makeKey } from "./ids.ts";
 import { hasSummaryOverlap, summaryIndex } from "./summaryConflicts.ts";
 import {
   MAX_IMAGE_BYTES,
+  MAX_COORDINATE,
+  MAX_MAP_DEPTH,
+  MAX_MAP_OBJECTS,
+  MAX_SUMMARIES,
   validateMapLimits,
   validRelationControls,
   validateFileTabCount,
@@ -18,7 +23,7 @@ export function parseDocument(text: string): Document {
   const data = parsed as Record<string, unknown>;
   if (
     data.format !== "mini-mindmap" ||
-    data.version !== 2 ||
+    data.version !== NATIVE_VERSION ||
     (data.type !== "map" && data.type !== "workspace")
   )
     throw new Error("Invalid map file format or version");
@@ -46,8 +51,8 @@ export function parseDocument(text: string): Document {
       !value ||
       typeof value !== "object" ||
       Array.isArray(value) ||
-      depth > 100 ||
-      count > 5000
+      depth > MAX_MAP_DEPTH ||
+      count > MAX_MAP_OBJECTS
     ) {
       throw new Error("Invalid or overly complex topic data");
     }
@@ -123,8 +128,8 @@ export function parseDocument(text: string): Document {
         typeof item.y !== "number" ||
         !Number.isFinite(item.x) ||
         !Number.isFinite(item.y) ||
-        Math.abs(item.x) > 100000 ||
-        Math.abs(item.y) > 100000
+        Math.abs(item.x) > MAX_COORDINATE ||
+        Math.abs(item.y) > MAX_COORDINATE
       )
         throw new Error("Invalid floating element position");
       return { x: item.x, y: item.y };
@@ -145,7 +150,7 @@ export function parseDocument(text: string): Document {
     const floatingNotes = (value.floatingNotes || []).map((entry: unknown) => {
       count++;
       if (
-        count > 5000 ||
+        count > MAX_MAP_OBJECTS ||
         !entry ||
         typeof entry !== "object" ||
         Array.isArray(entry)
@@ -215,7 +220,7 @@ export function parseDocument(text: string): Document {
       }
     }
     if (tree.summaries != null) {
-      if (!Array.isArray(tree.summaries) || tree.summaries.length > 5000)
+      if (!Array.isArray(tree.summaries) || tree.summaries.length > MAX_SUMMARIES)
         throw new Error("Invalid summary data");
       const ids = new Set<string>();
       for (const summary of tree.summaries) {
@@ -228,7 +233,7 @@ export function parseDocument(text: string): Document {
           !topicKeys.has(summary.key) ||
           !Array.isArray(summary.topics) ||
           !summary.topics.length ||
-          summary.topics.length > 5000 ||
+          summary.topics.length > MAX_MAP_OBJECTS ||
           new Set(summary.topics).size !== summary.topics.length ||
           summary.topics.some(
             (key: unknown) =>
@@ -276,7 +281,7 @@ export function parseDocument(text: string): Document {
     checkWorkspaceBudget(tabs);
     return {
       format: "mini-mindmap",
-      version: 2,
+      version: NATIVE_VERSION,
       type: "workspace",
       active: data.active,
       tabs,
@@ -285,5 +290,5 @@ export function parseDocument(text: string): Document {
   if (!data.tree) throw new Error("Invalid map file format or version");
   const map = content(data);
   checkWorkspaceBudget([map]);
-  return { format: "mini-mindmap", version: 2, type: "map", ...map };
+  return { format: "mini-mindmap", version: NATIVE_VERSION, type: "map", ...map };
 }

@@ -2,6 +2,9 @@
 @import "./styles/base.css";
 @import "./styles/canvas.css";
 @import "./styles/workspace.css";
+@import "./styles/menus.css";
+@import "./styles/tab-bar.css";
+@import "./styles/topic-panels.css";
 @import "./styles/themes.css";
 @import "./styles/dialogs.css";
 @import "./styles/print.css";

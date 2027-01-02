@@ -25,6 +25,8 @@ A simple, local-first mind map app for Linux, macOS, and Windows.
 - **XMind exchange** — Import modern or XMind 8 workbooks with **File → Import → Import XMind**. Choose **File → Export → XMind** to export all tabs as a modern `.xmind` workbook. See [file formats and exchange limits](docs/file-formats.md).
 - **Personalize** — Choose the Default, Slate, or cyberpunk-inspired Midnight theme, adjust fonts and interface sizes, and use English, Simplified Chinese, Japanese, or Korean. The interface follows your system language unless you choose one in Settings.
 
+> **Before upgrading to 0.4.0**, keep a copy of your old app and files. This beta opens and saves only [native format v4](docs/file-formats.md#compatibility). It cannot read v2 files or recovery drafts. If prompted about an unreadable draft, choose **Keep** to preserve it for the old app. New recovery writes are paused while that draft is protected.
+
 ## Installation
 
 Download a package for your platform from [Releases](https://github.com/mbsolvr/mini-mindmap/releases):
@@ -49,7 +51,7 @@ A summary remains visible when some grouped topics are collapsed or hidden, and 
 
 Moving a grouped topic into its own summary makes it a child and removes it from the bracket; at least one grouped topic must remain outside the summary.
 
-Click **Save** in the top right or press `Ctrl+S` to save the entire workspace. Choose a `.minimap` file the first time you save. Click the arrow next to **Save** to toggle **Auto-save workspace** or choose **Save As…**. The switch stays in sync with Settings. Auto-save starts once you choose a file. Manual saves and recovery drafts still work when auto-save is off.
+Click **Save** or press `Ctrl+S` to save the entire workspace. Choose a `.minimap` file the first time you save. **File → Save As…** (`Ctrl+Shift+S`) changes the save destination. Turn **Auto-save workspace** on or off in **Settings → General**. Auto-save starts once you choose a file. Manual saves and recovery drafts work independently of auto-save.
 
 ### Files and tabs
 
@@ -134,7 +136,9 @@ npm run test:stress                           # Large-map stress test
 
 The browser tests require Python 3, Chromium, and a matching ChromeDriver. To run all tests in order, use `npm run test:all`; its Rust dependencies must be available in the local Cargo cache. For automated canvas measurements, see the [performance guide](docs/performance.md).
 
-The [architecture guide](docs/architecture.md) describes state ownership and the stylesheet modules.
+See the [architecture](docs/architecture.md), [UI conventions](docs/ui-design.md), [test guide](docs/testing.md) and [maintenance checklist](AGENTS.md).
+
+To prepare a release, use `npm run version:bump -- 0.4.1` with the intended new version and update the [changelog](CHANGELOG.md). The command checks for conflicting local and origin tags and synchronizes the npm, Cargo and Tauri versions. Commits, tags and pushes are separate steps.
 
 ## Built with
 

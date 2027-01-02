@@ -1,7 +1,9 @@
+import { clampCoordinate } from "../limits.ts";
 import { useState } from "react";
 import type React from "react";
 import type { RefObject } from "react";
 export type TopicMenuContext = { key: string; x: number; y: number };
+export type CanvasMenuContext = { x: number; y: number; mapX: number; mapY: number };
 interface Options {
   mapRef: RefObject<HTMLDivElement | null>;
   zoom: number;
@@ -18,12 +20,7 @@ export function useContextMenus({
 }: Options) {
   const [context, setContext] = useState<TopicMenuContext | null>(null);
   const [noteContext, setNoteContext] = useState<TopicMenuContext | null>(null);
-  const [canvasContext, setCanvasContext] = useState<{
-    x: number;
-    y: number;
-    mapX: number;
-    mapY: number;
-  } | null>(null);
+  const [canvasContext, setCanvasContext] = useState<CanvasMenuContext | null>(null);
   function openNodeMenu(key: string, x: number, y: number) {
     if (!isMultiSelected(key)) selectOne(key);
     setNoteContext(null);
@@ -68,14 +65,8 @@ export function useContextMenus({
     setCanvasContext({
       x: event.clientX,
       y: event.clientY,
-      mapX: Math.max(
-        -100000,
-        Math.min(100000, (event.clientX - bounds.left) / zoom),
-      ),
-      mapY: Math.max(
-        -100000,
-        Math.min(100000, (event.clientY - bounds.top) / zoom),
-      ),
+      mapX: clampCoordinate((event.clientX - bounds.left) / zoom),
+      mapY: clampCoordinate((event.clientY - bounds.top) / zoom),
     });
   }
   return {

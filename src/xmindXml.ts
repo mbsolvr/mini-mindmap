@@ -1,5 +1,5 @@
 // XMind 8 XML is normalized to the same sheet/topic shape as modern content.json.
-import { validateTabCount, validateRelationCount } from "./limits.ts";
+import { validateMapSize, validateTabCount, validateRelationCount } from "./limits.ts";
 import { checkParseBudget } from "./parseBudget.ts";
 
 export function readXmindXml(
@@ -52,8 +52,7 @@ export function readXmindXml(
       throw new Error(
         "Document exceeds the 100000 structure or 512 nesting limit",
       );
-    if (++count > 5000 || depth > 100)
-      throw new Error("A map can contain at most 5000 objects and 100 levels");
+    validateMapSize(++count, depth);
     const result: Record<string, unknown> = {
       id: node.getAttribute("id"),
       title: content(node, "title"),

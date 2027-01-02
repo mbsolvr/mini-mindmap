@@ -1,3 +1,4 @@
+import { loadFileHook } from "./helpers/files.mjs";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hookRuntime, loadHook, deferred } from './helpers/hooks.mjs';
@@ -13,10 +14,7 @@ test('XMind import appends all sheets with undo, preserves file identity and blo
   const calls = [], errors = [], snapshots = [];
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async command => { calls.push(command); return waiting.promise; } } } };
   try {
-    const { useDocumentFile } = await loadHook(new URL('../src/hooks/useDocumentFile.ts', import.meta.url), runtime.hooks, {
-      'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
-      'import { useRecovery } from "./useRecovery.ts";': 'const useRecovery = () => ({ flush: async () => {} });',
-    });
+    const useDocumentFile = await loadFileHook(runtime.hooks);
     const workspaceRef = { current: initial }, savedRef = { current: true }, pathRef = { current: '/tmp/current.minimap' }, dirtyRef = { current: false };
     let selected;
     const hook = runtime.render(() => useDocumentFile({ workspace: initial, workspaceRef, savedRef, pathRef, dirtyRef,
@@ -47,10 +45,7 @@ test('cancelled, invalid and over-capacity XMind imports leave contents, history
   let result = null;
   globalThis.window = { localStorage: { getItem: () => null }, __TAURI__: { core: { invoke: async () => result } } };
   try {
-    const { useDocumentFile } = await loadHook(new URL('../src/hooks/useDocumentFile.ts', import.meta.url), runtime.hooks, {
-      'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
-      'import { useRecovery } from "./useRecovery.ts";': 'const useRecovery = () => ({ flush: async () => {} });',
-    });
+    const useDocumentFile = await loadFileHook(runtime.hooks);
     const workspace = workspaceFromDocument(newDocument('Keep')), workspaceRef = { current: workspace }, pathRef = { current: '/tmp/keep.minimap' }, openingRef = { current: false };
     const hook = runtime.render(() => useDocumentFile({ workspace, workspaceRef, pathRef, openingRef,
       savedRef: { current: false }, dirtyRef: { current: true }, setWorkspace() { assert.fail('changed workspace'); },
@@ -83,7 +78,7 @@ test('XMind export writes the whole workspace after committing the editor and ho
   globalThis.window = { addEventListener() {}, removeEventListener() {}, __TAURI__: { core: { invoke: async (command, args) => { calls.push({ command, args }); return true; } } } };
   try {
     const { useExports } = await loadHook(new URL('../src/hooks/useExports.ts', import.meta.url), runtime.hooks, {
-      'import { flushSync } from "react-dom";': 'const flushSync = fn => fn();',
+      "react-dom": { flushSync: fn => fn() },
     });
     const busyRef = { current: false }, composingRef = { current: false };
     const hook = runtime.render(() => useExports({ workspaceRef, busyRef, composingRef,

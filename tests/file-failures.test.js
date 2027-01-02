@@ -1,7 +1,8 @@
+import { loadFileHook } from "./helpers/files.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { hookRuntime, loadHook, deferred } from "./helpers/hooks.mjs";
+import { hookRuntime, deferred } from "./helpers/hooks.mjs";
 import { createArchive } from "../src/archive.ts";
 import { serializeWorkspace, newDocument, sameSnapshot } from "../src/model.ts";
 import { richWorkspace } from "./samples.mjs";
@@ -33,16 +34,7 @@ async function setup(t, invoke) {
       },
     },
   };
-  const { useDocumentFile } = await loadHook(
-    new URL("../src/hooks/useDocumentFile.ts", import.meta.url),
-    runtime.hooks,
-    {
-      'import { flushSync } from "react-dom";':
-        "const flushSync = (fn) => fn();",
-      'import { useRecovery } from "./useRecovery.ts";':
-        "const useRecovery = () => ({ flush: async () => {} });",
-    },
-  );
+  const useDocumentFile = await loadFileHook(runtime.hooks);
   const options = {
     workspace,
     workspaceRef,

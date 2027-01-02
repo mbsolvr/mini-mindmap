@@ -101,31 +101,37 @@ test("recovery cannot overwrite a draft before startup has finished", async (t) 
   );
 });
 
-for (const discard of [false, true]) {
-  test(`an invalid recovery draft is ${discard ? "discarded only with consent" : "preserved when kept"}`, async (t) => {
-    const h = await setup(t, { read: "{broken", confirm: discard });
-    await h.ready();
-    assert.equal(h.prompts[0].title, "Recovery draft is invalid");
-    assert.equal(h.prompts[0].allowDismiss, false);
-    assert.equal(h.restored.length, 0);
-    if (!discard) {
-      await assert.rejects(h.flush(), /Recovery data is unavailable/);
-      t.mock.timers.tick(1000);
-      await settle();
-      assert.deepEqual(
-        h.calls.map((call) => call.command),
-        ["read_recovery"],
-      );
-      assert.match(h.errors[0], /Invalid recovery draft/);
-    } else {
-      assert.deepEqual(
-        h.calls.map((call) => call.command),
-        ["read_recovery", "clear_recovery"],
-      );
-      await h.flush();
-      assert.equal(h.calls.at(-1).command, "write_recovery");
-    }
-  });
+const legacyDraft = JSON.stringify({
+  format: "mini-mindmap", version: 2, type: "map",
+  tree: { key: "r", text: "Unsaved work", children: [] },
+});
+for (const [kind, read] of [["empty", ""], ["malformed", "{broken"], ["v2", legacyDraft]]) {
+  for (const discard of [false, true]) {
+    test(`${kind} recovery data is ${discard ? "discarded only with consent" : "preserved when kept"}`, async (t) => {
+      const h = await setup(t, { read, confirm: discard });
+      await h.ready();
+      assert.equal(h.prompts[0].title, "Recovery draft is invalid");
+      assert.equal(h.prompts[0].allowDismiss, false);
+      assert.equal(h.restored.length, 0);
+      if (!discard) {
+        await assert.rejects(h.flush(), /Recovery data is unavailable/);
+        t.mock.timers.tick(1000);
+        await settle();
+        assert.deepEqual(
+          h.calls.map((call) => call.command),
+          ["read_recovery"],
+        );
+        assert.match(h.errors[0], /Invalid recovery draft/);
+      } else {
+        assert.deepEqual(
+          h.calls.map((call) => call.command),
+          ["read_recovery", "clear_recovery"],
+        );
+        await h.flush();
+        assert.equal(h.calls.at(-1).command, "write_recovery");
+      }
+    });
+  }
 }
 
 for (const recover of [false, true]) {

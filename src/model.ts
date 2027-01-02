@@ -1,3 +1,4 @@
+import { NATIVE_VERSION } from "./types.ts";
 import { treeIndex, treeOwners } from "./topicIndex.ts";
 import type {
   MindNode,
@@ -38,7 +39,7 @@ export function tabWithContent(
 export function newDocument(title = "Central Topic"): MapDocument {
   return {
     format: "mini-mindmap",
-    version: 2,
+    version: NATIVE_VERSION,
     type: "map",
     tree: { key: makeKey(), text: title, collapsed: false, children: [] },
   };
@@ -72,7 +73,7 @@ export function workspaceFromDocument(data: Document): Workspace {
   const { tree, floatingTopics, floatingNotes } = data;
   return {
     format: "mini-mindmap",
-    version: 2,
+    version: NATIVE_VERSION,
     type: "workspace",
     active: 0,
     tabs: [
@@ -89,14 +90,14 @@ export function serializeWorkspace(workspace: Workspace): string {
   if (workspace.tabs.length > 1)
     return snapshot({
       format: "mini-mindmap",
-      version: 2,
+      version: NATIVE_VERSION,
       type: "workspace",
       active: workspace.active,
       tabs: workspace.tabs,
     });
   return snapshot({
     format: "mini-mindmap",
-    version: 2,
+    version: NATIVE_VERSION,
     type: "map",
     ...workspace.tabs[0],
   });

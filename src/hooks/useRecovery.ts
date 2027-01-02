@@ -64,7 +64,7 @@ export function useRecovery({
       try {
         const contents = await invoke("read_recovery");
         if (disposed) return;
-        if (contents) {
+        if (contents !== null) {
           // Do not replace an unreadable draft until the user explicitly discards it.
           let recovered: Workspace | undefined;
           try {

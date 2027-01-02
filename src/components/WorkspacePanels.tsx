@@ -1,3 +1,4 @@
+import { commands, fileItems, type FileActions } from "../commands.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n.ts";
 import { isComposingKey } from "../keyboard.ts";
@@ -30,33 +31,13 @@ export function FilePanel({
   onClose,
   path,
   busy,
-  onNew,
-  onOpen,
-  onSave,
-  onImport,
-  onImportXmind,
-  onCopyPrompt,
-  onPasteOutline,
-  onImage,
-  onMarkdown,
-  onPdf,
-  onExportTab,
-  onExportXmind,
+  actions,
+  onOpenRecent,
 }: PanelProps & {
   path: string;
   busy: boolean;
-  onNew: () => void;
-  onOpen: (recent?: string) => void;
-  onSave: (as: boolean) => void;
-  onImport: () => void;
-  onImportXmind: () => void;
-  onCopyPrompt: () => void;
-  onPasteOutline: () => void;
-  onImage: (format: "svg" | "png") => void;
-  onMarkdown: () => void;
-  onPdf: () => void;
-  onExportTab: () => void;
-  onExportXmind: () => void;
+  actions: FileActions;
+  onOpenRecent: (path: string) => void;
 }) {
   const t = useT();
   const [files, setFiles] = useState<string[]>([]);
@@ -83,9 +64,9 @@ export function FilePanel({
     }
   }
   return (
-    <AppMenu className="file-panel" panelRef={panelRef} name="Workspace files">
+    <AppMenu className="file-panel" panelRef={panelRef} name={commands.files.name}>
       <div className="panel-heading">
-        <MenuIcon name="Workspace files" />
+        <MenuIcon name={commands.files.name} />
         <strong>{fileName(path) || t("Untitled workspace")}</strong>
         <ToolButton name="Close" shortcut="Esc" onClick={onClose} />
       </div>
@@ -96,23 +77,13 @@ export function FilePanel({
         <MenuActions
           busy={busy}
           onClose={onClose}
-          items={[
-            ["New workspace", onNew, "Ctrl+N"],
-            ["Open…", () => onOpen(), "Ctrl+O"],
-            ["Save", () => onSave(false), "Ctrl+S"],
-            ["Save As…", () => onSave(true), "Ctrl+Shift+S"],
-          ]}
+          items={fileItems("workspace", actions)}
         />
         <FileSubmenu name="Import" busy={busy}>
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[
-              ["Import as tabs…", onImport, ".minimap"],
-              ["Import XMind…", onImportXmind, ".xmind"],
-              ["Paste outline as tab", onPasteOutline, "Ctrl+Shift+V"],
-              ["Copy AI prompt", onCopyPrompt],
-            ]}
+            items={fileItems("import", actions)}
           />
         </FileSubmenu>
         <FileSubmenu name="Export" busy={busy}>
@@ -120,19 +91,13 @@ export function FilePanel({
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[
-              ["PNG", () => onImage("png"), ".png"],
-              ["SVG", () => onImage("svg"), ".svg"],
-              ["PDF", onPdf, ".pdf"],
-              ["Markdown", onMarkdown, ".md"],
-              ["Mini Mindmap", onExportTab, ".minimap"],
-            ]}
+            items={fileItems("currentTab", actions)}
           />
-          <h3>{t("All tabs")}</h3>
+          <h3>{t(commands.allTabs.name)}</h3>
           <MenuActions
             busy={busy}
             onClose={onClose}
-            items={[["XMind", onExportXmind, ".xmind"]]}
+            items={fileItems("allTabs", actions)}
           />
         </FileSubmenu>
       </div>
@@ -156,7 +121,7 @@ export function FilePanel({
             title={item}
             onClick={() => {
               onClose();
-              onOpen(item);
+              onOpenRecent(item);
             }}
           >
             <MenuIcon name="File" />
@@ -218,10 +183,10 @@ export function TabSwitcher({
     <aside
       className="workspace-panel tab-switcher"
       ref={panelRef}
-      aria-label={t("All tabs")}
+      aria-label={t(commands.allTabs.name)}
     >
       <div className="panel-heading">
-        <MenuIcon name="Find in map" />
+        <MenuIcon name={commands.find.name} />
         <input
           autoFocus
           type="search"
@@ -288,8 +253,8 @@ export function TabSwitcher({
           onAdd();
         }}
       >
-        <MenuLabel label="New tab" />
-        <small>Ctrl+T</small>
+        <MenuLabel label={commands.newTab.name} />
+        <small>{commands.newTab.shortcut}</small>
       </button>
     </aside>
   );

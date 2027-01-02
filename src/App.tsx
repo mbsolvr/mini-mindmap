@@ -1,7 +1,7 @@
-import { fitContextMenu } from "./contextMenu.ts";
+import { commands, type FileActions } from "./commands.ts";
+import { commitEditor } from "./editor.ts";
+import CanvasContextMenu from "./components/CanvasContextMenu.tsx";
 import React, {
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,21 +10,16 @@ import { useContextMenus } from "./hooks/useContextMenus.ts";
 import { useTopicFocus } from "./hooks/useTopicFocus.ts";
 import { useTopicActions } from "./hooks/useTopicActions.ts";
 import Canvas from "./components/Canvas.tsx";
-import { MenuLabel, ToolButton } from "./components/AppMenu.tsx";
+import { ToolButton } from "./components/AppMenu.tsx";
 import FindBar from "./components/FindBar.tsx";
-import {
-  FilePanel,
-  TabSwitcher,
-  fileName,
-} from "./components/WorkspacePanels.tsx";
+import { FilePanel, TabSwitcher } from "./components/WorkspacePanels.tsx";
+import WorkspaceToolbar from "./components/WorkspaceToolbar.tsx";
 import { LayoutMenu } from "./components/WorkspaceMenu.tsx";
 import TabBar from "./components/TabBar.tsx";
 import StatusBar from "./components/StatusBar.tsx";
 import TopicContextMenus from "./components/TopicContextMenus.tsx";
-import TopicMetadataInspector, {
-  type MetadataTab,
-} from "./components/TopicMetadataInspector.tsx";
-import { collectMapLabels } from "./topicMetadata.ts";
+import TopicMetadataInspector from "./components/TopicMetadataInspector.tsx";
+import { useWorkspacePanels } from "./hooks/useWorkspacePanels.ts";
 import RelationGuide from "./components/RelationGuide.tsx";
 import RelationEditor from "./components/RelationEditor.tsx";
 import CloseTabDialog from "./components/CloseTabDialog.tsx";
@@ -36,26 +31,11 @@ import type { NodeHandlers } from "./components/MindNode.tsx";
 import { resolveLayout } from "./layouts.ts";
 import { resolveTemplate } from "./templates.ts";
 import { aiMindmapPrompt } from "./aiPrompt.ts";
-import {
-  copyTextToClipboard,
-  readTextFromClipboard,
-  validateClipboardText,
-} from "./clipboard.ts";
-import { validateTabCount } from "./limits.ts";
-import {
-  isBlankMap,
-  outlineToMap,
-  parseMarkdownOutline,
-  parseOutlinePaste,
-} from "./markdownImport.ts";
-import {
-  adjacentNode,
-  handleEditorShortcut,
-  workspaceShortcut,
-} from "./keyboard.ts";
+import { copyTextToClipboard } from "./clipboard.ts";
+import { useOutlinePaste } from "./hooks/useOutlinePaste.ts";
+import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts.ts";
 import {
   findNode,
-  findParent,
   makeKey,
   tabViewKey,
   treeForKey,
@@ -81,7 +61,6 @@ import { createSummary, prepareSummaryTopics } from "./summaries.ts";
 import { revealTopic } from "./search.ts";
 
 const noFloatingTopics: FloatingTopic[] = [];
-const editorSelector = "input,textarea,select,[contenteditable]";
 
 export default function App() {
   const {
@@ -102,17 +81,13 @@ export default function App() {
   const [error, setError] = useState("");
   const {
     workspace,
-    setWorkspace,
+    fileActions,
     workspaceRef,
-    savedRef,
     historyRef,
     redoRef,
     dirtyRef,
     savedVersion,
-    markTabsSaved,
     isTabDirty,
-    updateDirty,
-    recordHistory,
     commit,
     changeTree,
     changeMap,
@@ -131,13 +106,6 @@ export default function App() {
   const [multiKeys, setMultiKeys] = useState(() => new Set<string>());
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const inputs = useRef(new Map<string, HTMLTextAreaElement>());
-  const panelRef = useRef<HTMLElement>(null);
-  const commitLinkRef = useRef<(() => boolean) | null>(null);
-  const pendingOutlinePaste = useRef<{ cancelled: boolean } | null>(null);
-  function commitLink() {
-    return commitLinkRef.current?.() ?? true;
-  }
-  const toolbarRef = useRef<HTMLElement>(null);
   const layoutBefore = useRef<Map<
     string | undefined,
     { left: number; top: number }
@@ -202,12 +170,16 @@ export default function App() {
     null,
   );
   const { confirmation, confirm, chooseConfirmation } = useConfirmation();
-  const [pane, setPane] = useState("");
-  const [linkDraft, setLinkDraft] = useState(false);
-  const [metadataEditor, setMetadataEditor] = useState<{
-    key: string;
-    tab: MetadataTab;
-  } | null>(null);
+  const doc = workspace.tabs[workspace.active];
+  const {
+    pane, setPane, panelRef, openPanel, closePane, togglePanel, openSettings,
+    openMetadata, inspector, linkDraft, commitLink, guardLinkDraft,
+  } = useWorkspacePanels({
+    doc, changeTree, inputs, selected, selectOne, closeMenus,
+    blocked: () => !!(preview || dragRef.current || panRef.current),
+    cancelConnection: () => { if (relationSource) cancelConnection(); },
+    showSettings: () => setSettingsOpen(true),
+  });
   const {
     relationSource,
     setRelationSource,
@@ -256,20 +228,14 @@ export default function App() {
     commitLink,
     linkDraft,
     workspace,
-    setWorkspace,
+    fileActions,
     workspaceRef,
-    savedRef,
-    historyRef,
-    redoRef,
     dirtyRef,
-    updateDirty,
     openingRef,
     pathRef,
     setStatus,
     setError,
     confirm,
-    markTabsSaved,
-    recordHistory,
     onOpened: (key) => {
       setPane("");
       closeMenus();
@@ -284,7 +250,6 @@ export default function App() {
     ),
     [workspace.tabs, workspace.active, savedVersion, linkDraft],
   );
-  const doc = workspace.tabs[workspace.active];
   const summaryTopics = useMemo(
     () =>
       multiKeys.size >= 2
@@ -331,6 +296,7 @@ export default function App() {
     changeNoteText,
     addChild,
     removeNode,
+    handleTopicKey,
     handleKey,
     handlePaste,
   } = useTopicActions({
@@ -438,6 +404,7 @@ export default function App() {
     exportXmind,
     exportTab,
   } = useExports({
+    commitLink,
     workspaceRef,
     mapRef,
     canvasRef,
@@ -468,37 +435,9 @@ export default function App() {
     setCanvasContext(null);
     setRelationContext(null);
   }
-  function openPanel(name: string) {
-    if (preview || dragRef.current || panRef.current || !commitLink()) return;
-    closeMenus();
-    if (relationSource) cancelConnection();
-    setPane(name);
-    if (pane === name) panelRef.current?.querySelector("input")?.select();
-  }
   function cancelConnection() {
     setRelationSource(null);
     setStatus("Connection creation cancelled");
-  }
-  function closePane() {
-    setPane("");
-    if (selected)
-      inputs.current
-        .get(selected)
-        ?.closest<HTMLElement>(".node")
-        ?.focus({ preventScroll: true });
-  }
-  function togglePanel(name: string) {
-    if (pane === name) closePane();
-    else openPanel(name);
-  }
-  function openSettings() {
-    if (!commitLink()) return;
-    closeMenus();
-    setPane("");
-    setSettingsOpen(true);
-  }
-  function startWorkspace() {
-    return newWorkspace(t("Central Topic"));
   }
   async function copyAiPrompt() {
     try {
@@ -508,95 +447,16 @@ export default function App() {
       setError(String(cause));
     }
   }
-  function pasteOutlineIntoMap(roots: NodeData[]): boolean {
-    if (!roots.length) return false;
-    const ws = workspaceRef.current,
-      map = ws.tabs[ws.active];
-    const targetKey =
-      selected && treeForKey(map, selected) ? selected : map.tree.key;
-    const ok =
-      targetKey === map.tree.key && isBlankMap(map) && roots.length === 1
-        ? changeMap(() => ({
-            tree: {
-              ...roots[0],
-              layout: map.tree.layout,
-              template: map.tree.template,
-            },
-          }))
-        : changeTree(targetKey, (node) => ({
-            ...node,
-            collapsed: false,
-            children: [...node.children, ...roots],
-          }));
-    if (ok) {
-      selectOne(roots[0].key);
-      setStatus("Outline pasted");
-    }
-    return !!ok;
-  }
-  async function pasteOutlineAsTab() {
-    if (
-      pendingOutlinePaste.current ||
-      busyRef.current ||
-      composingRef.current ||
-      !commitLink()
-    )
-      return;
-    const request = { cancelled: false };
-    pendingOutlinePaste.current = request;
-    try {
-      const ws = workspaceRef.current;
-      const raw = await readTextFromClipboard();
-      if (
-        request.cancelled ||
-        ws !== workspaceRef.current ||
-        busyRef.current ||
-        composingRef.current
-      ) {
-        setError("The workspace changed. Please paste the outline again.");
-        return;
-      }
-      const roots = parseMarkdownOutline(raw);
-      if (!roots.length) {
-        setStatus("Copy a Markdown outline first");
-        return;
-      }
-      const nextMap = outlineToMap(
-        roots,
-        t("Imported map"),
-        resolveTemplate(ws.tabs[ws.active].tree.template),
-      );
-      const replaceBlank = ws.tabs.length === 1 && isBlankMap(ws.tabs[0]);
-      if (!replaceBlank) validateTabCount(ws.tabs.length + 1);
-      const nextWorkspace = replaceBlank
-        ? { ...ws, active: 0, tabs: [nextMap] }
-        : {
-            ...ws,
-            active: ws.tabs.length,
-            tabs: [...ws.tabs, nextMap],
-          };
-      if (commit(nextWorkspace)) {
-        closeMenus();
-        setPane("");
-        selectOne(nextMap.tree.key);
-        setStatus("Outline pasted");
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      pendingOutlinePaste.current = null;
-    }
-  }
-  function openMetadata(key: string, tab: MetadataTab) {
-    if (preview || dragRef.current || panRef.current || !commitLink()) return;
-    closeMenus();
-    if (relationSource) cancelConnection();
-    selectOne(key);
-    setMetadataEditor({ key, tab });
-    setPane("metadata");
-  }
+  const { pasteOnCanvas, pasteOutlineAsTab, cancelPasteOnFocus } = useOutlinePaste({
+    workspaceRef, commit, changeMap, changeTree, busyRef, composingRef,
+    selected, selectOne, commitLink, setStatus, setError, t,
+    closePanels: () => {
+      closeMenus();
+      setPane("");
+    },
+  });
   async function save(choose: boolean, close = false) {
-    if (!commitLink()) return;
+    if (busyRef.current || composingRef.current || !commitEditor(commitLink)) return;
     if (close) setPane("");
     await saveFile(choose);
   }
@@ -697,68 +557,33 @@ export default function App() {
     setPan,
     workspace,
   });
-  const actions = useRef<{
-    save: typeof save;
-    undo: () => void;
-    redo: () => void;
-    key: typeof handleGlobalKey;
-    paste: (event: ClipboardEvent) => void;
-  }>(null);
-  actions.current = {
-    save,
-    undo: () => travel(historyRef.current, redoRef.current),
-    redo: () => travel(redoRef.current, historyRef.current),
-    key: handleGlobalKey,
-    paste: (event: ClipboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        busyRef.current ||
-        composingRef.current ||
-        openingRef.current ||
-        closeTarget ||
-        confirmation ||
-        settingsOpen ||
-        preview ||
-        pane ||
-        context ||
-        noteContext ||
-        canvasContext ||
-        relationContext ||
-        dragRef.current ||
-        panRef.current ||
-        relationSource
-      )
-        return;
+  const fileCommands = {
+    newWorkspace: () => newWorkspace(t("Central Topic")),
+    open: () => openCopy(),
+    save: () => save(false),
+    saveAs: () => save(true),
+    importMaps,
+    importXmind,
+    pasteOutline: pasteOutlineAsTab,
+    copyPrompt: copyAiPrompt,
+    png: () => exportImage("png"),
+    svg: () => exportImage("svg"),
+    pdf: exportPdf,
+    markdown: exportMarkdown,
+    exportTab: () => exportTab(workspace.active),
+    exportXmind,
+  } satisfies FileActions;
+  const undo = () => travel(historyRef.current, redoRef.current);
+  const redo = () => travel(redoRef.current, historyRef.current);
+
+  useGlobalShortcuts({
+    active: workspace.active,
+    count: workspace.tabs.length,
+    modal: !!(closeTarget || confirmation || settingsOpen),
+    composingRef,
+    blocked: () => !!(preview || dragRef.current || panRef.current || openingRef.current),
+    onEscape: (event) => {
       const target = event.target;
-      const active = document.activeElement;
-      if (
-        (target instanceof Element && target.closest(editorSelector)) ||
-        active?.closest(editorSelector)
-      )
-        return;
-      const text = event.clipboardData?.getData("text/plain") || "";
-      let roots: NodeData[];
-      try {
-        roots = parseOutlinePaste(validateClipboardText(text));
-      } catch (cause) {
-        event.preventDefault();
-        setError(cause instanceof Error ? cause.message : String(cause));
-        return;
-      }
-      if (roots.length) {
-        event.preventDefault();
-        pasteOutlineIntoMap(roots);
-      }
-    },
-  };
-  function handleGlobalKey(event: KeyboardEvent) {
-    if (event.defaultPrevented || closeTarget || confirmation || settingsOpen)
-      return;
-    if (event.isComposing || event.keyCode === 229 || composingRef.current)
-      return;
-    const modifier = event.ctrlKey || event.metaKey;
-    const target = event.target;
-    if (event.key === "Escape") {
       if (relationSource) {
         cancelConnection();
         event.preventDefault();
@@ -789,85 +614,56 @@ export default function App() {
         selectOne(selected);
         event.preventDefault();
       }
-      return;
-    }
-    if (
-      modifier &&
-      event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === "v" &&
-      !(target instanceof Element && target.closest(editorSelector))
-    ) {
-      event.preventDefault();
-      if (
-        !event.repeat &&
-        !preview &&
-        !dragRef.current &&
-        !panRef.current &&
-        !openingRef.current &&
-        !relationSource
-      )
-        void pasteOutlineAsTab();
-      return;
-    }
-    const command = workspaceShortcut(
-      event,
-      workspace.active,
-      workspace.tabs.length,
-    );
-    if (command !== undefined) {
-      event.preventDefault();
-      if (
-        preview ||
-        dragRef.current ||
-        panRef.current ||
-        openingRef.current ||
-        (event.repeat && typeof command === "string")
-      )
-        return;
-      if (command === "k") {
+    },
+    onWorkspace: (command, target) => {
+      if (command === "allTabs") {
         openPanel("tabs");
         return;
       }
-      if (!commitLink()) return;
-      if (target instanceof HTMLElement) target.blur();
+      if (!commitEditor(commitLink, target)) return;
       closeMenus();
       setPane("");
       if (typeof command === "number") switchTab(command);
-      else if (command === "t") addTab();
-      else if (command === "w") closeTab(workspace.active);
-      else if (command === "n") void startWorkspace();
-      else if (command === "o") void openCopy();
-      return;
-    }
+      else if (command === "newTab") addTab();
+      else if (command === "closeTab") closeTab(workspace.active);
+      else void fileCommands[command]();
+    },
+    editor: {
+      zoom: adjustZoom,
+      find: () => openPanel("find"),
+      save: (as) => as ? fileCommands.saveAs() : fileCommands.save(),
+      undo,
+      redo,
+      openMenu: (name) => {
+        if (name === "File") openPanel("files");
+        else if (name === "Structure" || name === "View") openPanel("layout");
+        else if (name === "Settings") openSettings();
+        else if (commitLink()) {
+          closeMenus();
+          setPane("");
+          requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLButtonElement>(".map-tools button:enabled")
+              ?.focus(),
+          );
+        }
+      },
+    },
+    onPasteAsTab: () => {
+      if (!relationSource) void fileCommands.pasteOutline();
+    },
+    onPaste: (event) => {
+      if (!pane && !context && !noteContext && !canvasContext && !relationContext && !relationSource)
+        pasteOnCanvas(event);
+    },
+    onCanvas: handleCanvasKey,
+  });
+
+  function handleCanvasKey(event: KeyboardEvent) {
+    const target = event.target;
     if (
-      handleEditorShortcut(event, {
-        zoom: adjustZoom,
-        find: () => openPanel("find"),
-        save: (as) => {
-          void actions.current?.save(as);
-        },
-        undo: () => actions.current?.undo(),
-        redo: () => actions.current?.redo(),
-        openMenu: (name) => {
-          if (name === "File") openPanel("files");
-          else if (name === "Structure" || name === "View") openPanel("layout");
-          else if (name === "Settings") openSettings();
-          else if (commitLink()) {
-            closeMenus();
-            setPane("");
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLButtonElement>(".map-tools button:enabled")
-                ?.focus(),
-            );
-          }
-        },
-      })
-    )
-      return;
-    if (
-      modifier ||
+      event.ctrlKey ||
+      event.metaKey ||
       event.altKey ||
       busyRef.current ||
       !(target instanceof Element) ||
@@ -899,118 +695,10 @@ export default function App() {
       relationSource
     )
       return;
-    const tree = treeForKey(
-      workspaceRef.current.tabs[workspaceRef.current.active],
-      selected,
-    );
-    if (!tree) return;
-    const node = findNode(tree, selected);
-    if (!node) return;
-    if (event.key === "Tab") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        const parent = findParent(tree, selected);
-        if (parent) {
-          selectOne(parent);
-          setFocusTarget(parent);
-        }
-      } else addChild(selected);
-    } else if (!event.shiftKey && event.key === "F2") {
-      event.preventDefault();
-      setFocusTarget(selected);
-    } else if (!event.shiftKey && event.key === "Enter") {
-      event.preventDefault();
-      if (!event.repeat) {
-        if (selected === tree.key) setFocusTarget(selected);
-        else addChild(selected, true);
-      }
-    } else if (
-      !event.shiftKey &&
-      (event.key === "Delete" || event.key === "Backspace")
-    ) {
-      event.preventDefault();
-      if (!event.repeat) {
-        if (multiKeys.size > 1) {
-          if (changeMap((map) => removeMapTopics(map, multiKeys)))
-            selectOne(null);
-        } else removeNode(selected, false);
-      }
-    } else if (!event.shiftKey && event.key.startsWith("Arrow")) {
-      event.preventDefault();
-      if (event.key === "ArrowRight" && node.collapsed && node.children.length)
-        changeTree(selected, (n) => ({ ...n, collapsed: false }));
-      else {
-        const next = adjacentNode(tree, selected, event.key, inputs.current);
-        if (next) selectOne(next);
-      }
-    }
-  }
-  useEffect(() => {
-    function key(event: KeyboardEvent) {
-      actions.current?.key(event);
-    }
-    function paste(event: ClipboardEvent) {
-      actions.current?.paste(event);
-    }
-    window.addEventListener("keydown", key);
-    window.addEventListener("paste", paste);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("paste", paste);
-    };
-  }, []);
-  useEffect(() => {
-    if (!pane) return;
-    const panel = panelRef.current;
-    if (panel?.querySelector(".menu-actions"))
-      (
-        panel.querySelector<HTMLButtonElement>(
-          '[aria-pressed="true"]:enabled',
-        ) ??
-        panel.querySelector<HTMLButtonElement>(".menu-actions button:enabled")
-      )?.focus({ preventScroll: true });
-    function outside(event: PointerEvent) {
-      if (
-        event.target instanceof Element &&
-        !panelRef.current?.contains(event.target) &&
-        !event.target.closest("dialog, .panel-toggle, .quick-save, .topic-badge, .node-label")
-      ) {
-        setPane("");
-      }
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [pane]);
-  function guardLinkDraft(event: React.SyntheticEvent) {
-    if (
-      linkDraft &&
-      event.target instanceof Element &&
-      !panelRef.current?.contains(event.target) &&
-      !event.target.closest("dialog") &&
-      !commitLink()
-    ) {
-      // Cancelling pointerdown alone still lets the subsequent click switch tabs.
-      event.preventDefault();
-      event.stopPropagation();
-    }
+    handleTopicKey(event, selected, inputs.current);
   }
   const dirty = dirtyRef.current || linkDraft;
   const saved = !!path && !dirty && !pausedRef.current;
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current!;
-    function fitTools() {
-      // Measure the translated labels at their full width before collapsing them.
-      toolbar.removeAttribute("data-compact");
-      toolbar.toggleAttribute(
-        "data-compact",
-        toolbar.scrollWidth > toolbar.clientWidth,
-      );
-    }
-    fitTools();
-    const observer = new ResizeObserver(fitTools);
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, [language, display.systemFontSize, path, saved]);
   const visibleStatus =
     dirtyRef.current && !busy && !pausedRef.current
       ? !path
@@ -1029,29 +717,11 @@ export default function App() {
     selected !== doc.tree.key &&
     !doc.floatingTopics?.some((topic) => topic.tree.key === selected) &&
     !doc.tree.summaries?.some((summary) => summary.key === selected);
-  const inspectorNode =
-    pane === "metadata" && metadataEditor
-      ? findNode(
-          treeForKey(doc, metadataEditor.key) || doc.tree,
-          metadataEditor.key,
-        )
-      : null;
-  const mapLabels = useMemo(
-    () =>
-      pane === "metadata" && metadataEditor?.tab === "labels"
-        ? collectMapLabels(doc)
-        : [],
-    [doc, pane, metadataEditor?.tab],
-  );
   return (
     <LanguageProvider value={language}>
       <main
         data-theme={theme}
-        onFocusCapture={(event) => {
-          // A new draft can exist before the workspace snapshot changes.
-          const paste = pendingOutlinePaste.current;
-          if (paste && event.target.closest(editorSelector)) paste.cancelled = true;
-        }}
+        onFocusCapture={cancelPasteOnFocus}
         onPointerDownCapture={guardLinkDraft}
         onClickCapture={guardLinkDraft}
         onContextMenuCapture={guardLinkDraft}
@@ -1071,175 +741,65 @@ export default function App() {
           if (canvasContext) setCanvasContext(null);
         }}
       >
-        <header className="top-chrome" ref={toolbarRef}>
-          <div className="chrome-island file-island">
-            <ToolButton
-              name="Workspace files"
-              className="panel-toggle file-trigger dropdown-trigger"
-              aria-expanded={pane === "files"}
-              title={path || t("Workspace files") + " (Alt+F)"}
-              onClick={() => togglePanel("files")}
-            >
-              {fileName(path) || t("File")}
-            </ToolButton>
-          </div>
-          <div
-            className="chrome-island map-tools"
-            role="group"
-            aria-label={t("Edit")}
-          >
-            <ToolButton
-              name="Undo"
-              shortcut="Ctrl+Z"
-              disabled={busy || !historyRef.current.length}
-              onClick={() => actions.current?.undo()}
-            />
-            <ToolButton
-              name="Redo"
-              shortcut="Ctrl+Y"
-              disabled={busy || !redoRef.current.length}
-              onClick={() => actions.current?.redo()}
-            />
-            <span className="tool-divider" />
-            <ToolButton
-              name="Add Child Topic"
-              shortcut="Tab"
-              disabled={busy || !singleTopic || !!relationSource}
-              onClick={() => addChild(selected)}
-            >
-              {t("Child topic")}
-            </ToolButton>
-            <ToolButton
-              name="Add Sibling Topic"
-              shortcut="Enter"
-              disabled={busy || !canAddSibling || !!relationSource}
-              onClick={() => addChild(selected, true)}
-            >
-              {t("Sibling topic")}
-            </ToolButton>
-            <ToolButton
-              name="Add independent topic"
-              disabled={busy || !!relationSource}
-              onClick={() => addFloating("topic")}
-            >
-              {t("Independent topic")}
-            </ToolButton>
-            <span className="tool-divider" />
-            <ToolButton
-              name="Create connection"
-              aria-pressed={!!relationSource}
-              disabled={busy || !singleTopic}
-              onClick={() =>
-                relationSource ? cancelConnection() : startRelation()
+        <WorkspaceToolbar
+          language={language}
+          fontSize={display.systemFontSize}
+          path={path}
+          pane={pane}
+          busy={busy}
+          saved={saved}
+          dirty={dirty}
+          canUndo={!!historyRef.current.length}
+          canRedo={!!redoRef.current.length}
+          singleTopic={singleTopic}
+          canAddSibling={canAddSibling}
+          canSummarize={!!summaryTopics}
+          connecting={!!relationSource}
+          onUndo={undo}
+          onRedo={redo}
+          onSave={() => void save(false, true)}
+          togglePanel={togglePanel}
+          openSettings={openSettings}
+          addChild={(sibling) => addChild(selected, sibling)}
+          addFloating={addFloating}
+          toggleConnection={relationSource ? cancelConnection : () => startRelation()}
+          addSummary={addSummary}
+        >
+          {pane === "layout" && (
+            <LayoutMenu
+              panelRef={panelRef}
+              busy={busy}
+              onClose={closePane}
+              layout={layout}
+              onLayout={(value) =>
+                changeTree(doc.tree.key, (node) =>
+                  node.layout === value ? node : { ...node, layout: value },
+                )
               }
-            >
-              {t("Connection")}
-            </ToolButton>
-            <ToolButton
-              name="Add summary"
-              disabled={busy || !summaryTopics || !!relationSource}
-              onClick={addSummary}
-            >
-              {t("Summary")}
-            </ToolButton>
-            <ToolButton
-              name="Add floating note"
-              disabled={busy}
-              onClick={() => addFloating("note")}
-            >
-              {t("Note")}
-            </ToolButton>
-            <span className="tool-divider" />
-            <ToolButton
-              name="Layout"
-              className="panel-toggle layout-trigger dropdown-trigger"
-              shortcut="Alt+S"
-              aria-expanded={pane === "layout"}
-              onClick={() => togglePanel("layout")}
-            >
-              {t("Layout")}
-            </ToolButton>
-            {pane === "layout" && (
-              <LayoutMenu
-                panelRef={panelRef}
-                busy={busy}
-                onClose={closePane}
-                layout={layout}
-                onLayout={(value) =>
-                  changeTree(doc.tree.key, (node) =>
-                    node.layout === value ? node : { ...node, layout: value },
-                  )
-                }
-                theme={theme}
-                onTheme={(value) =>
-                  changeTree(doc.tree.key, (node) =>
-                    node.template === value
-                      ? node
-                      : { ...node, template: value },
-                  )
-                }
-                onCollapseAll={setAllTreesCollapsed}
-                onReset={() => {
-                  setZoom(1);
-                  setPan({ x: 0, y: 0 });
-                }}
-              />
-            )}
-          </div>
-          <div className="chrome-island workspace-actions">
-            <ToolButton
-              name="Find in map"
-              shortcut="Ctrl+F"
-              className="panel-toggle"
-              aria-expanded={pane === "find"}
-              onClick={() => togglePanel("find")}
-            />
-            <ToolButton
-              name="Outline"
-              className="panel-toggle"
-              aria-expanded={pane === "outline"}
-              onClick={() => togglePanel("outline")}
-            />
-            <ToolButton
-              name="Settings"
-              className="settings-trigger"
-              shortcut="Alt+O"
-              onClick={openSettings}
-            />
-            <span className="tool-divider" />
-            <ToolButton
-              name={saved ? "Saved" : "Save"}
-              aria-label={t("Save")}
-              title={t("Save") + " (Ctrl+S)"}
-              className={
-                "quick-save" +
-                (dirty && !busy ? " unsaved" : saved ? " saved" : "")
+              theme={theme}
+              onTheme={(value) =>
+                changeTree(doc.tree.key, (node) =>
+                  node.template === value
+                    ? node
+                    : { ...node, template: value },
+                )
               }
-              disabled={busy}
-              onClick={() => void save(false, true)}
-            >
-              {t(saved ? "Saved" : "Save")}
-            </ToolButton>
-          </div>
-        </header>
+              onCollapseAll={setAllTreesCollapsed}
+              onReset={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+            />
+          )}
+        </WorkspaceToolbar>
         {pane === "files" && (
           <FilePanel
             panelRef={panelRef}
             onClose={closePane}
             path={path}
             busy={busy}
-            onNew={startWorkspace}
-            onOpen={openCopy}
-            onSave={save}
-            onImport={importMaps}
-            onImportXmind={importXmind}
-            onCopyPrompt={() => void copyAiPrompt()}
-            onPasteOutline={() => void pasteOutlineAsTab()}
-            onImage={exportImage}
-            onMarkdown={exportMarkdown}
-            onPdf={exportPdf}
-            onExportTab={() => exportTab(workspace.active)}
-            onExportXmind={exportXmind}
+            actions={fileCommands}
+            onOpenRecent={openCopy}
           />
         )}
         {pane === "tabs" && (
@@ -1260,51 +820,11 @@ export default function App() {
             onClose={closePane}
           />
         )}
-        {pane === "metadata" && metadataEditor && inspectorNode && (
+        {inspector && (
           <TopicMetadataInspector
-            key={inspectorNode.key}
+            key={inspector.node.key}
+            {...inspector}
             panelRef={panelRef}
-            commitLinkRef={commitLinkRef}
-            onLinkDraft={setLinkDraft}
-            node={inspectorNode}
-            tab={metadataEditor.tab}
-            existingLabels={mapLabels}
-            onTabChange={(tab) =>
-              setMetadataEditor((current) =>
-                current ? { ...current, tab } : null,
-              )
-            }
-            onSaveNote={(notes, record) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.notes === notes) return node;
-                if (notes === undefined) {
-                  const { notes: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, notes };
-              }, record)
-            }
-            onChangeLabels={(labels) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.labels === labels) return node;
-                if (!labels?.length) {
-                  const { labels: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, labels };
-              })
-            }
-            onSaveLink={(link) =>
-              changeTree(inspectorNode.key, (node) => {
-                if (node.link?.url === link?.url && node.link?.label === link?.label)
-                  return node;
-                if (!link) {
-                  const { link: _removed, ...rest } = node;
-                  return rest;
-                }
-                return { ...node, link };
-              })
-            }
             onOpenLink={(url) => handlers.link(url)}
             onComposition={(value) => {
               composingRef.current = value;
@@ -1450,9 +970,8 @@ export default function App() {
             busy={busy}
           />
           <ToolButton
-            name="All tabs"
+            {...commands.allTabs}
             className="panel-toggle tab-trigger"
-            shortcut="Ctrl+K"
             aria-expanded={pane === "tabs"}
             onClick={() => togglePanel("tabs")}
           >
@@ -1544,10 +1063,7 @@ export default function App() {
             !!context && multiKeys.has(context.key) && !!summaryTopics
           }
           onTopicRemove={(key) => {
-            if (multiKeys.has(key) && multiKeys.size > 1) {
-              if (changeMap((map) => removeMapTopics(map, multiKeys)))
-                selectOne(null);
-            } else removeNode(key);
+            removeNode(key);
             setContext(null);
           }}
           onNoteStyle={(key, patch) => {
@@ -1570,54 +1086,18 @@ export default function App() {
           }}
         />
         {canvasContext && (
-          <div
-            ref={(menu) => fitContextMenu(menu)}
-            className="context canvas-context"
-            style={{ left: canvasContext.x, top: canvasContext.y }}
-          >
-            <div className="context-actions">
-              <button
-                type="button"
-                onClick={() =>
-                  addFloating("topic", {
-                    x: canvasContext.mapX,
-                    y: canvasContext.mapY,
-                  })
-                }
-              >
-                <MenuLabel label="Add independent topic" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  addFloating("note", {
-                    x: canvasContext.mapX,
-                    y: canvasContext.mapY,
-                  })
-                }
-              >
-                <MenuLabel label="Add floating note" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasContext(null);
-                  void exportImage("png", true);
-                }}
-              >
-                <MenuLabel label="Copy PNG to clipboard" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasContext(null);
-                  setPane("outline");
-                }}
-              >
-                <MenuLabel label="View outline" />
-              </button>
-            </div>
-          </div>
+          <CanvasContextMenu
+            context={canvasContext}
+            onAdd={addFloating}
+            onCopy={() => {
+              setCanvasContext(null);
+              void exportImage("png", true);
+            }}
+            onOutline={() => {
+              setCanvasContext(null);
+              setPane("outline");
+            }}
+          />
         )}
         {preview && (
           <div className="overlay" onClick={() => setPreview(null)}>

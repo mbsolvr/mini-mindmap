@@ -1,9 +1,7 @@
 import type JSZip from "jszip";
-import { MAX_IMAGE_BYTES } from "./limits.ts";
+import { MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_IMAGE_BYTES } from "./limits.ts";
 
 const INVALID = "Invalid or unsupported minimap file";
-export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
-export const MAX_ENTRIES = 10000;
 export const TOO_LARGE = "Map file exceeds the 256 MB or 10000 entry limit";
 
 // Validate the ZIP directory before decoding any entry. XMind also permits DEFLATE.

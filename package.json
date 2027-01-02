@@ -1,12 +1,13 @@
 {
   "name": "mini-mindmap",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "build:app": "tauri build --no-bundle && node -e \"const fs=require('node:fs'), name='mini-mindmap'+(process.platform==='win32'?'.exe':''), target='build/'+name; fs.mkdirSync('build',{recursive:true}); fs.copyFileSync('src-tauri/target/release/'+name,target+'.tmp'); fs.renameSync(target+'.tmp',target); console.log('Built application at: '+target)\"",
+    "version:bump": "node scripts/version-bump.mjs",
     "test": "node --test tests/*.test.js",
     "test:stress": "node tests/stress.mjs",
     "test:ui": "python3 tests/ui_smoke.py",
@@ -24,6 +25,7 @@
     "@tauri-apps/cli": "2.12.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "0.25.12",
     "typescript": "^6.0.3",
     "vite": "6.4.5"
   },
