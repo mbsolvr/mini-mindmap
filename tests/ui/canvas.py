@@ -99,6 +99,10 @@ def presentation(ui):
     assert ui.script("return !!document.querySelector('.presentation[open]') && !document.querySelector('.presentation-help')")
     ui.press_key('l')
     assert ui.script("return !!document.querySelector('.presentation.laser-active .presentation-laser')")
+    ui.click('.presentation [data-drop-key=detail] .topic-note-badge')
+    assert not ui.script("return !!document.querySelector('.presentation-note')"), 'laser keeps notes private'
+    ui.script("document.elementFromPoint(10,10).click()")
+    assert focused('detail'), 'laser does not navigate'
     ui.press_key('l')
     ui.press_key('b')
     assert ui.script("return !!document.querySelector('.presentation-curtain.black')")
