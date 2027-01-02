@@ -163,6 +163,25 @@ def presentation(ui):
     wait_for(lambda: ui.script("return document.querySelector('[role=alert]')?.textContent.includes('paste the outline again')"), 'presentation cancels a late paste')
     ui.press_key('\ue00c')
     assert ui.script(editor) == before
+    presentation_wide_map(ui)
+
+
+def presentation_wide_map(ui):
+    branch = topic('wide', children=[topic(f'item-{i}') for i in range(150)])
+    fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': topic('root', children=[branch])}
+    ui.script("sessionStorage.setItem('recovery', arguments[0])", json.dumps(fixture))
+    request(ui.api + '/refresh', {})
+    ui.click('.confirm-action')
+    wait_for(lambda: 'item-149' in ui.values(), 'wide map')
+    ui.motion('reduce')
+    ui.press_key('\ue035')
+    scale = "return new DOMMatrix(getComputedStyle(document.querySelector('.presentation-stage')).transform).a"
+    fitted = ui.script(scale)
+    ui.press_key('-')
+    assert 0 < ui.script(scale) < fitted < .2, 'minus zooms out below the fitted scale'
+    ui.press_key('0')
+    assert ui.script(scale) == fitted
+    ui.press_key('\ue00c')
 
 
 def presentation_fullscreen(ui):

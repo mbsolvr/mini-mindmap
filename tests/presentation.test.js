@@ -247,6 +247,18 @@ test("manual presentation zoom preserves the pointer anchor and enforces zoom bo
   assert.ok(Math.abs(mapYAfter - 150) < 1e-6);
 });
 
+test("zooming out on large maps starts below the fitted scale and stays bounded", () => {
+  const camera = { x: 12, y: 5, scale: 0.1 };
+  const viewport = { cx: 640, cy: 400 };
+  const center = { x: 640, y: 400 };
+  const out = zoomCameraAt(camera, viewport, center, 0.8, camera.scale);
+  assert.ok(out.scale < camera.scale);
+  const floor = zoomCameraAt(out, viewport, center, 0.001, camera.scale);
+  assert.ok(floor.scale > 0 && floor.scale < out.scale);
+  assert.equal(zoomCameraAt(floor, viewport, center, 0.5, camera.scale), floor);
+  assert.equal(zoomCameraAt(out, viewport, center, 1.25, camera.scale).scale.toFixed(2), "0.10");
+});
+
 test("every presentation toolbar action has a defined decorative icon", async () => {
   const React = (await import("react")).default;
   const { renderToStaticMarkup } = await import("react-dom/server");
