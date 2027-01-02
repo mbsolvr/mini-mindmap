@@ -28,11 +28,13 @@ The version bump tests use temporary copies and a local Git repository as origin
 
 Run `node --test tests/skill.test.js` for offline agent operations. These tests edit
 a temporary copy of the v4 reference workspace, compare the resulting document,
-and check revision conflicts, validation failures, topic references and media.
-They also build the skill ZIP in a temporary directory and run its helper
-outside the checkout. To build a local copy use `npm run build:skill`.
-The archive is written to `build/mini-mindmap-skill.zip`. To review a release,
-extract it into an isolated agent session and try a conversation summary followed
+and check revision conflicts, validation failures, topic references, tab and relation
+operations, and media handling. They also verify that the checked-in standalone
+`skills/mini-mindmap/` bundle matches `scripts/skill/` and runs directly after being
+copied outside the repository, as well as testing the packaged ZIP archive. To rebuild
+the standalone bundle and local archive use `npm run build:skill` (or `node scripts/build-skill.mjs --check`
+to verify freshness). The archive is written to `build/mini-mindmap-skill.zip`. To review
+a release, extract it into an isolated agent session and try a conversation summary followed
 by an incremental edit. Check the decisions against the conversation and inspect
 new illustrations in the editor. The Node tests cannot assess teaching quality.
 

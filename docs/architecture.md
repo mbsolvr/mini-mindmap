@@ -33,9 +33,9 @@ Read failures use `CLIPBOARD_READ_FAILED` for browser fallback and
 
 ## Offline agent skill
 
-`skills/mini-mindmap/SKILL.md` guides an agent through knowledge design, research, conversation synthesis, visual explanations and revisions. The Node.js helper in `skills/mini-mindmap/scripts/` reads saved snapshots. It reuses the Markdown parser, search, topic operations, summaries, relations and native archive code. It has no connection to the live editor, Tauri, recovery data, history or save target.
+`skills/mini-mindmap/SKILL.md` guides an agent through knowledge design, research, conversation synthesis, visual explanations and revisions. The helper source lives in `scripts/skill/` and reuses the Markdown parser, search, topic operations, summaries, relations and native archive code. It has no connection to the live editor, Tauri, recovery data, history or save target.
 
-`scripts/build-skill.mjs` bundles the helper and its dependencies with esbuild, then packages the English instructions, guides, metadata, script and licenses. Only the resulting archive is portable outside the repository.
+`scripts/build-skill.mjs` bundles `scripts/skill/minimap.mjs` and its dependencies with esbuild directly into the self-contained `skills/mini-mindmap/scripts/minimap.mjs` alongside its license notices, and packages `build/mini-mindmap-skill.zip`. Both `skills/mini-mindmap/` (for direct Git/folder installs) and the ZIP archive are portable outside the repository with Node.js 20+.
 
 ## Styles
 

@@ -84,7 +84,7 @@ New tabs and imports are limited to 100 tabs per workspace. Larger existing `.mi
 
 Use the [English skill](skills/mini-mindmap/SKILL.md) to create an editable workspace from a topic, discussion or source material. For example, ask “Turn this conversation into a Mini Mindmap with an overview, agreed decisions and open questions.” The agent can also read a saved file as context or make a targeted revision in a new file.
 
-With Node.js 22.18 or later, run `npm ci` and `npm run build:skill` from the repository. Extract `build/mini-mindmap-skill.zip` into your agent's skills directory, keeping the `mini-mindmap/` folder intact. The bundled helper needs only Node.js. The agent provides reasoning, optional research and illustration tools. No model credentials are configured in Mini Mindmap.
+The `skills/mini-mindmap/` folder is self-contained and runs offline with Node.js 20 or later—no extra packages or source checkout are required. Install it directly with a Git-based skill installer, copy `skills/mini-mindmap/` into your agent's skills directory, or download and extract `mini-mindmap-skill.zip` from the [releases page](https://github.com/mbsolvr/mini-mindmap/releases). To rebuild the bundle and ZIP locally from source, run `npm ci` and `npm run build:skill` with Node.js 22.18+. The agent provides reasoning, optional research and illustration tools. No model credentials are configured in Mini Mindmap.
 
 The helper works with saved files only. [Document operations](skills/mini-mindmap/references/document-operations.md) covers the commands and examples. Save changes in the desktop editor before asking the agent to use them.
 

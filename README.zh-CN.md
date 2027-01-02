@@ -84,7 +84,7 @@
 
 使用[英文 Skill](skills/mini-mindmap/SKILL.md)，可以将主题、对话或资料整理成可编辑的工作区。例如，可以让 Agent “把这次讨论整理成 Mini Mindmap，分为总览、已确认的决策和待解决的问题”。Agent 也可以读取已保存的导图作为上下文，或在新文件中修改指定分支。
 
-安装 Node.js 22.18 或更新版本，在仓库根目录运行 `npm ci` 和 `npm run build:skill`。将 `build/mini-mindmap-skill.zip` 解压到 Agent 的技能目录，保留完整的 `mini-mindmap/` 文件夹。打包后的工具只需 Node.js。推理、可选的资料检索和绘图由 Agent 提供，Mini Mindmap 无需配置模型密钥。
+`skills/mini-mindmap/` 目录已经自带独立打包脚本和依赖许可，只需 Node.js 20 或更新版本即可离线运行，无需额外安装包或拉取源码。可直接通过支持 Git 的 Skill 安装器安装、直接复制 `skills/mini-mindmap/` 到 Agent 的技能目录，或从[发布页面](https://github.com/mbsolvr/mini-mindmap/releases)下载并解压 `mini-mindmap-skill.zip`。如需从源码重新构建，请在 Node.js 22.18+ 下运行 `npm ci` 和 `npm run build:skill`。推理、可选的资料检索和绘图由 Agent 提供，Mini Mindmap 无需配置模型密钥。
 
 工具只读取磁盘上已保存的文件。要让 Agent 使用最新的修改，请先在桌面编辑器中保存。命令和示例见[文档操作指南（英文）](skills/mini-mindmap/references/document-operations.md)。
 
