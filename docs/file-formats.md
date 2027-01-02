@@ -24,7 +24,7 @@ A topic can have editable plain-text notes, labels and a web link. A map stores 
 
 The current beta reads and writes **version 4 only**. The manifest, in-memory document and recovery JSON use the same numeric version, including single maps without summaries. Native ZIP entries use STORE compression. Application versions and XMind extension versions are independent.
 
-Before upgrading from an earlier beta, save any pending edits and keep a copy of the old app and files. Version 2 files and drafts cannot be opened in this build. Opening an unsupported file must leave the current workspace and save destination intact. Choose Keep on an unreadable recovery draft to retain it.
+Opening an unsupported file must leave the current workspace and save destination intact. Unreadable recovery drafts are preserved until explicitly discarded.
 
 The fixed reference workspace in `tests/fixtures/reference.minimap` was written by the v0.3.0 writer with summaries, two tabs, a relation, image, labels, notes and a link. Its expected document is stored alongside it. Never regenerate the fixture during a test. From the first stable release, keep fixtures for every released native format and verify read, save and reopen without loss. When the format changes, retain the older readers or add a tested migration before release.
 
