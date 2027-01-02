@@ -112,9 +112,9 @@ function edit(topic, op, image) {
   }
   if ("linkLabel" in op) {
     if (typeof op.linkLabel !== "string") throw new Error("Expected linkLabel as a string");
-    if (!next.link) throw new Error("Set a link URL before setting linkLabel");
     const label = op.linkLabel.trim();
-    next.link = label ? { url: next.link.url, label } : { url: next.link.url };
+    if (label && !next.link) throw new Error("Set a link URL before setting linkLabel");
+    if (next.link) next.link = label ? { url: next.link.url, label } : { url: next.link.url };
   }
   if ("collapsed" in op) {
     if (typeof op.collapsed !== "boolean") throw new Error("Expected collapsed as a boolean");

@@ -308,6 +308,21 @@ test("unrelate requires a relation key for ambiguous endpoints and removes only 
   assert.deepEqual(result, JSON.parse(fixture("json")));
 });
 
+test("skill clears a link and its label together or just the label", t => {
+  const { file, run, plan } = session(t);
+  writeFileSync(file("before.minimap"), fixture("minimap"));
+  const { revision } = run("inspect", "before.minimap");
+  const edit = (fields, output) => run("update", "before.minimap",
+    plan([{ op: "set", tab: 1, target: "child-b", ...fields }], revision), "-o", output);
+  const link = name => run("read", name, "--tab", "1", "--topic", "child-b").link;
+  edit({ url: "", linkLabel: "" }, "cleared.minimap");
+  assert.equal(link("cleared.minimap"), undefined);
+  edit({ linkLabel: "  " }, "url-only.minimap");
+  assert.deepEqual(link("url-only.minimap"), { url: "https://example.org/path" });
+  assert.throws(() => edit({ url: "", linkLabel: "Specs" }, "bad.minimap"), /link URL/);
+  assert.ok(!existsSync(file("bad.minimap")));
+});
+
 test("skill updates the frozen v4 workspace in a new file and preserves unrelated data", async t => {
   const { file, run, plan } = session(t);
   const source = "before.minimap", output = "after.minimap";

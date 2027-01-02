@@ -87,7 +87,7 @@ Operations run in order. For existing topics use a key string. For newly created
 | `set_tab` | `tab` and any of `title` (`""` clears), `layout`, `template`, or `active: true`. |
 | `remove_tab` | `tab`. Removes the tab while keeping at least one tab in the workspace. |
 | `append_children` | `tab`, `target`, `content`. Use a list of new children. Repeating the parent heading adds an unwanted level. |
-| `set` | `tab`, `target` and any of `text`, `notes` (empty/whitespace clears), `labels` (normalized, deduplicated array; `[]` clears), `url` (HTTP/S; `""` clears), `linkLabel` (sets or clears the link label), `collapsed` (boolean), `image: null` (removes image), or `side` (`left` / `right` on main branches without summary conflict). |
+| `set` | `tab`, `target` and any of `text`, `notes` (empty/whitespace clears), `labels` (normalized, deduplicated array, `[]` clears), `url` (HTTP/S, `""` removes the link), `linkLabel` (an empty label can clear separately or with the URL), `collapsed` (boolean), `image: null` (removes image), or `side` (`left` / `right` on main branches without summary conflict). |
 | `image` | `tab`, `target`, `file`, optional `caption`. Attaches or replaces one explicitly supplied image. |
 | `relate` | `tab`, `from`, `to`, optional `label`. Use different topics without an existing relation. |
 | `unrelate` | `tab` and either `relKey` from the tab's `tree.relations` or a unique pair of endpoints (`from`, `to`, in either order). If several relations connect those topics, read the tab and select one by `relKey`. |
