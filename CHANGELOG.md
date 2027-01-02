@@ -2,15 +2,9 @@
 
 ## Unreleased
 
-- Make the central topic’s notes and links available from the overview.
-- Let large maps zoom out from the fitted view and keep keyboard navigation available after clicking Reset view.
-- Scroll the presentation outline to keep keyboard selections visible.
-- Keep the current presentation view when closing shortcut help.
-- Keep laser clicks from changing topics, displaying notes or activating links and images.
-- Restore the original fullscreen state even when exiting during a fullscreen transition.
-- Present summaries of independent topics once and omit them when all members are hidden or collapsed.
-
-- Choose **Present** or press `F5` (`Shift+F5` from the selected topic) to present the current map in a read-only view with visual depth-first navigation, sibling/parent/child traversal, step-by-step child reveal, breadcrumbs, progress indicator, quick-jump outline search, topic notes, image lightbox preview, validated external links, manual zoom/pan, fullscreen toggle, laser pointer, black/white screen curtain, and shortcut reference (`?`).
+- Choose **Present** or press `F5` to present the current map in a read-only view. Use `Shift+F5` to start from the selected topic. Navigate by branch or hierarchy, reveal children one by one, search the outline and use the progress indicator and breadcrumbs to track your place.
+- Read notes, preview images and confirm external links in the presentation. Each visible summary appears once. Laser clicks leave the map and its content alone.
+- Pan and zoom, toggle fullscreen or blank the screen. Press `?` for shortcuts. `Esc` closes overlays one at a time, including notes, before returning to the original editor view and fullscreen state.
 
 ## 0.4.0 — 2027-01-01
 
