@@ -17,6 +17,7 @@ below. Keep the import order in `src/style.css`. Theme palettes belong in
 | --- | --- |
 | Toolbar and Find | 40 px minimum container height, 4 px padding, 2 px gap |
 | Toolbar button | `--control-size` 30 px high and at least as wide, `--control-radius` 8 px |
+| Bottom tabs | Use 6 px corners to match the adjacent controls. Keep the 2 px accent along the top of the active tab. |
 | Icons | `--control-icon` 16 px on controls and headings, 14 px in menu rows |
 | Text | `--control-font` follows the system font adjustment with a 12 px floor. Content uses its own font setting. |
 | Panels | `--panel-radius` 12 px, `--panel-gap` 8 px below the trigger row. File rows use 8 px vertical and 10 px horizontal padding. |
