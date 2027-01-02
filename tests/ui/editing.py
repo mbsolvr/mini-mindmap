@@ -36,6 +36,9 @@ def metadata(ui):
     ui.edit_metadata('Topic link')
     ui.keys(url, 'not a url\ue009s\ue000')
     wait_for(lambda: ui.script("return !!document.querySelector('.inspector-error')"), 'invalid link stops save')
+    ui.press_key('\ue035')  # F5
+    ui.click('.present-trigger')
+    assert ui.script("return !document.querySelector('.presentation') && document.querySelector('.inspector-field input')?.value==='not a url'"), 'presentation preserves the invalid draft'
     ui.click('.tab:nth-child(2) .tab-open')
     assert ui.script("return !!document.querySelector('.tab:first-child.active') && document.querySelector('.inspector-field input')?.value==='not a url'"), 'invalid link survives attempted tab switch'
     ui.click('.new-tab')

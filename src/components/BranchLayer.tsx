@@ -3,6 +3,37 @@ import type { RefObject } from "react";
 import { connectorPath } from "../connector.ts";
 import type { FloatingTopic, Rect } from "../types.ts";
 
+export function branchPath(
+  parent: HTMLElement,
+  child: HTMLElement,
+  collapse: HTMLElement | null,
+  vertical: boolean,
+  rect: (element: HTMLElement) => Rect,
+) {
+  const y = (card: HTMLElement, bounds: Rect) =>
+    bounds.y +
+    bounds.height / 2 +
+    (parseFloat(
+      card.parentElement?.style.getPropertyValue("--connector-offset") ||
+        "",
+    ) || 0);
+  const a = rect(parent),
+    b = rect(child);
+  const left = b.x + b.width / 2 < a.x + a.width / 2;
+  const start = vertical
+    ? { x: a.x + a.width / 2, y: a.y + a.height }
+    : { x: left ? a.x : a.x + a.width, y: y(parent, a) };
+  const end = vertical
+    ? { x: b.x + b.width / 2, y: b.y }
+    : { x: left ? b.x + b.width : b.x, y: y(child, b) };
+  return connectorPath(
+    start,
+    end,
+    vertical,
+    collapse ? rect(collapse) : undefined,
+  );
+}
+
 export default function BranchLayer({
   mapRef,
   layout,
@@ -86,31 +117,9 @@ export default function BranchLayer({
         }
         return result;
       }
-      const y = (card: HTMLElement, bounds: Rect) =>
-        bounds.y +
-        bounds.height / 2 +
-        (parseFloat(
-          card.parentElement?.style.getPropertyValue("--connector-offset") ||
-            "",
-        ) || 0);
-      const paths = branches.map(({ parent, child, collapse }) => {
-        const a = rect(parent),
-          b = rect(child);
-        const vertical = layout === "org";
-        const left = b.x + b.width / 2 < a.x + a.width / 2;
-        const start = vertical
-          ? { x: a.x + a.width / 2, y: a.y + a.height }
-          : { x: left ? a.x : a.x + a.width, y: y(parent, a) };
-        const end = vertical
-          ? { x: b.x + b.width / 2, y: b.y }
-          : { x: left ? b.x + b.width : b.x, y: y(child, b) };
-        return connectorPath(
-          start,
-          end,
-          vertical,
-          collapse ? rect(collapse) : undefined,
-        );
-      });
+      const paths = branches.map(({ parent, child, collapse }) =>
+        branchPath(parent, child, collapse, layout === "org", rect),
+      );
       path.setAttribute("d", paths.join(""));
       if (animated.length) frame = requestAnimationFrame(update);
     }

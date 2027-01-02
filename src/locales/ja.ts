@@ -1,6 +1,11 @@
 export default {
   "Independent topic": "独立トピック",
   "Current tab": "現在のタブ",
+  Present: "プレゼン",
+  "Previous branch": "前の枝へ",
+  "Next branch": "次の枝へ",
+  "Show overview": "全体を表示",
+  "Exit presentation": "プレゼンを終了",
   "Reset view": "表示をリセット",
   "Workspace files": "ワークスペースファイル",
   "Untitled workspace": "無題のワークスペース",

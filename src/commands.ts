@@ -13,12 +13,15 @@ export const commands = {
   find: { name: "Find in map", shortcut: "Ctrl+F" },
   files: { name: "Workspace files", shortcut: "Alt+F" },
   layout: { name: "Layout", shortcut: "Alt+S" },
+  present: { name: "Present", shortcut: "F5" },
   settings: { name: "Settings", shortcut: "Alt+O" },
 } as const;
 
 export function shortcut(event: KeyboardEvent) {
   const ctrl = event.ctrlKey || event.metaKey;
-  if ((!ctrl && !event.altKey) || (ctrl && event.altKey)) return "";
+  if (!ctrl && !event.altKey)
+    return event.shiftKey ? "" : event.key.toUpperCase();
+  if (ctrl && event.altKey) return "";
   const modifier = ctrl ? "Ctrl+" : "Alt+";
   return modifier + (event.shiftKey ? "Shift+" : "") + event.key.toUpperCase();
 }

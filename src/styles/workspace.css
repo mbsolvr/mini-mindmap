@@ -212,6 +212,98 @@ main {
 .workspace-actions .quick-save.unsaved {
   color: var(--ui-accent);
 }
+.map-tools .present-trigger {
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface));
+}
+.canvas.presentation[open] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: none;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  user-select: none;
+  background-image: none;
+}
+.presentation-stage {
+  position: absolute;
+  width: max-content;
+  transform-origin: 0 0;
+}
+.presentation.focused::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 30px 12px var(--map-bg);
+}
+.presentation .children {
+  animation: none;
+}
+.presentation .collapse {
+  visibility: hidden;
+}
+.presentation :is(.layout-fishbone, .layout-reverse-fishbone) > .node-row > .collapse::before {
+  visibility: visible;
+  left: -4px;
+  right: -4px;
+  width: auto;
+  border-top-width: 2px;
+}
+.presentation :is(.node, .floating-note) {
+  cursor: pointer;
+}
+.presentation :is(.node, .floating-note):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.presentation .relation-layer * {
+  pointer-events: none;
+}
+.presentation.focused :is(.node, .floating-note):not(.presentation-topic),
+.presentation.focused :is(.branch-layer > path:first-child, .relation-layer, .summary-bracket) {
+  opacity: .19;
+}
+.presentation.focused .node.presentation-parent:not(.presentation-topic) {
+  opacity: .62;
+}
+.presentation .presentation-lines {
+  stroke: var(--ui-accent);
+  stroke-width: 1.9px;
+}
+.presentation-controls {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  color: var(--ui-text);
+  gap: 4px;
+  --control-size: 34px;
+  --control-icon: 18px;
+}
+@media (pointer: coarse) {
+  .presentation-controls {
+    --control-size: 44px;
+  }
+}
+@media (hover: hover) {
+  .presentation.idle .presentation-controls:not(:hover, :has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .presentation :is(.node, .floating-note, .branch-layer > path, .relation-layer, .summary-bracket, .presentation-controls) {
+    transition: opacity 220ms;
+  }
+}
 .tool-divider {
   height: 18px;
   width: 1px;

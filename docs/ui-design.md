@@ -35,4 +35,5 @@ content and state. Use `--island-shadow` for the floating toolbar and Find.
 - Commit drafts before changing context. An invalid link keeps its editor open. Preserve IME composition and text field undo.
 - Keep controls usable when translated labels grow. The toolbar measures available width, wraps at 880 px and hides the Save text at 720 px. Keep the accessible name and icon.
 - Respect reduced motion for canvas animation. Check positions in SVG and PDF after changing topic geometry.
+- Present opens a window-filling modal after draft validation. Leave collapsed content hidden and keep editor shortcuts, paste and dragging out of this view. Focus follows the topic. Pointer movement reveals the bottom controls. Keep them available during keyboard navigation and on touch screens. Escape returns to the editor.
 - Run `python tests/ui_smoke.py --scenario workspace` with Chrome and ChromeDriver. It checks the computed toolbar geometry, theme switches, translated menus, large fonts and recovery. Run `metadata` for draft handling and `zoom` for viewport changes.
