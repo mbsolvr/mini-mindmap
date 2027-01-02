@@ -33,6 +33,7 @@ content and state. Use `--island-shadow` for the floating toolbar and Find.
 - Keep a visible 2 px focus ring. Use native disabled buttons, `aria-expanded`
   for toggles and `aria-pressed` for active choices. Keep disabled items out of keyboard navigation.
 - Show one workspace panel at a time. A submenu previews on hover, closes when the pointer moves to another row, and accepts Right to enter. Left or Escape returns to its trigger. Closing the main panel returns focus to the topic when available.
+- **File → Import** lists Mini Mindmap and XMind files, followed by **Paste outline as tab** with its `Ctrl+Shift+V` shortcut.
 - Commit drafts before changing context. An invalid link keeps its editor open. Preserve IME composition and text field undo.
 - Keep controls usable when translated labels grow. The toolbar measures available width, wraps at 880 px and hides the Save text at 720 px. Keep the accessible name and icon.
 - Respect reduced motion for canvas animation. Check positions in SVG and PDF after changing topic geometry.

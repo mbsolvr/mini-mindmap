@@ -38,7 +38,6 @@ export const fileMenu = {
     ["importMaps", { name: "Import as tabs…", detail: ".minimap" }],
     ["importXmind", { name: "Import XMind…", detail: ".xmind" }],
     ["pasteOutline", commands.pasteOutline],
-    ["copyPrompt", { name: "Copy AI prompt" }],
   ],
   currentTab: [
     ["png", { name: "PNG", detail: ".png" }],

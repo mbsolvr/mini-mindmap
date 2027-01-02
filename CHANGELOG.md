@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed **Copy AI prompt** from **File → Import**. Pasting a Markdown outline with `Ctrl+Shift+V` is still available.
+
 ## 0.5.0 — 2027-01-02
 
 - Choose **Present** or press `F5` to present the current map in a read-only view. Use `Shift+F5` to start from the selected topic. Navigate by branch or hierarchy, reveal children one by one, search the outline and use the progress indicator and breadcrumbs to track your place.

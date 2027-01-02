@@ -26,8 +26,9 @@ nested structures and entire workspaces. See [file formats](file-formats.md).
 
 `TauriCommands` in `src/env.d.ts` maps each registered command to its payload
 and resolved value. `src/tauri.ts` and direct calls through the window bridge
-share this type. Rust validates incoming values independently. Clipboard read
-failures use `CLIPBOARD_READ_FAILED` for browser fallback and
+share this type. Rust validates incoming values independently. The clipboard
+commands read outline text (`read_text`) and copy images (`copy_png`).
+Read failures use `CLIPBOARD_READ_FAILED` for browser fallback and
 `CLIPBOARD_TOO_LARGE` for a terminal size rejection.
 
 ## Styles

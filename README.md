@@ -71,7 +71,7 @@ Move the pointer to reveal the breadcrumbs and controls. Press `?` for shortcuts
 Click **File** or the workspace name at the top left to see its path, save a copy with **Save As**, or switch files. The app keeps up to eight recently opened or saved-as workspace paths on this device. Removing an entry or clearing the list leaves the files intact.
 
 - **New workspace** and **Open** replace all tabs, including when opening a single map. You can save, discard changes, or cancel. A cancelled or failed save leaves the current workspace open.
-- **File → Import** appends maps from a `.minimap` or XMind file without changing the save destination. Undo reverses the whole import. You can also copy the AI prompt or paste an outline as a new tab (`Ctrl+Shift+V`).
+- **File → Import** appends maps from a `.minimap` or XMind file. You can also paste a Markdown outline as a new tab (`Ctrl+Shift+V`). Both actions keep the current save destination and can be undone in one step.
 - **File → Export** groups formats by scope. Export the current tab as PNG, SVG, PDF, Markdown or a separate Mini Mindmap file, or export all tabs to an XMind workbook.
 - Click **＋** to start typing in a new tab. Double-click a tab to rename it, drag to reorder, or right-click to duplicate, move, close or export a single map as a separate `.minimap` file. Closing removes the map from the workspace. Press `Ctrl+Z` to restore it.
 - Click the tab count to search by tab name or central topic. Choose a match with the arrow keys and press `Enter`. Switching tabs alone leaves the document clean. The next save records the active tab.

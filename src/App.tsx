@@ -31,8 +31,6 @@ import StructurePanel from "./components/StructurePanel.tsx";
 import type { NodeHandlers } from "./components/MindNode.tsx";
 import { resolveLayout } from "./layouts.ts";
 import { resolveTemplate } from "./templates.ts";
-import { aiMindmapPrompt } from "./aiPrompt.ts";
-import { copyTextToClipboard } from "./clipboard.ts";
 import { useOutlinePaste } from "./hooks/useOutlinePaste.ts";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts.ts";
 import {
@@ -442,14 +440,6 @@ export default function App() {
     setRelationSource(null);
     setStatus("Connection creation cancelled");
   }
-  async function copyAiPrompt() {
-    try {
-      await copyTextToClipboard(aiMindmapPrompt(language));
-      setStatus("AI prompt copied");
-    } catch (cause) {
-      setError(String(cause));
-    }
-  }
   const { pasteOnCanvas, pasteOutlineAsTab, cancelPasteOnFocus } = useOutlinePaste({
     workspaceRef, commit, changeMap, changeTree, busyRef, composingRef,
     selected, selectOne, commitLink, setStatus, setError, t,
@@ -568,7 +558,6 @@ export default function App() {
     importMaps,
     importXmind,
     pasteOutline: pasteOutlineAsTab,
-    copyPrompt: copyAiPrompt,
     png: () => exportImage("png"),
     svg: () => exportImage("svg"),
     pdf: exportPdf,

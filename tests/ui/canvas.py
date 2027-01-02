@@ -314,12 +314,12 @@ def editing(ui):
     assert not ui.script("return !!document.querySelector('.top-chrome [aria-label=Export]')")
     ui.hover('.import-trigger')
     wait_for(lambda: ui.script("return !!document.querySelector('.import-panel')"), 'hover opens import')
-    ui.hover('.import-panel [aria-label="Copy AI prompt"]', duration=220, pause=300)
+    ui.hover('.import-panel [aria-label="Paste outline as tab"]', duration=220, pause=300)
     assert ui.script("return !!document.querySelector('.import-panel')"), 'diagonal movement into submenu keeps it open'
     ui.hover('.file-actions [aria-label="Save As…"]')
     wait_for(lambda: ui.script("return !!document.querySelector('.import-trigger[aria-expanded=false]') && !document.querySelector('.file-submenu')"), 'hovering Save As closes only the submenu')
     ui.click('.file-actions [aria-label=Import]')
-    assert ui.script("return [...document.querySelectorAll('.import-panel button')].map(b=>b.getAttribute('aria-label'))") == ['Import as tabs…', 'Import XMind…', 'Paste outline as tab', 'Copy AI prompt']
+    assert ui.script("return [...document.querySelectorAll('.import-panel button')].map(b=>b.getAttribute('aria-label'))") == ['Import as tabs…', 'Import XMind…', 'Paste outline as tab']
     ui.press_key('\ue012')  # left
     assert ui.script("return document.activeElement.matches('[aria-label=Import][aria-expanded=false]')")
     ui.press_key('\ue015')  # down
