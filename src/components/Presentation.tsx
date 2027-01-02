@@ -323,7 +323,7 @@ async function applyFullscreen(enabled: boolean): Promise<boolean> {
   return !!document.fullscreenElement;
 }
 
-const laserHelp = "Laser pointer · Drag to draw, right-click to exit";
+const laserHelp = "Laser pointer · Drag to draw, right-click to clear and exit";
 const shortcutGroups = [
   {
     heading: "Navigation",
@@ -1077,8 +1077,11 @@ export default function Presentation({
         </aside>
       )}
 
-      {laser && !lightbox && !curtain && !helpOpen && (
-        <PresentationLaser stage={stage} />
+      {laser && (
+        <PresentationLaser
+          stage={stage}
+          paused={!!lightbox || !!curtain || helpOpen}
+        />
       )}
 
       {lightbox && (
