@@ -126,7 +126,7 @@ def presentation(ui):
     right_click = {"actions": [{"type": "pointer", "id": "mouse", "actions": [
         {"type": "pointerDown", "button": 2}, {"type": "pointerUp", "button": 2}]}]}
     request(ui.api + '/actions', right_click)
-    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-laser,.presentation-note,.context')"), 'right-click exits only the laser'
+    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-laser,.presentation-ink,.presentation-note,.context')"), 'right-click clears ink and exits only the laser'
     assert ui.script("return document.activeElement.matches('.presentation .selected')")
     request(ui.api + '/actions', right_click)
     assert focused('detail'), 'right-click in ordinary navigation stays in the presentation'
@@ -134,7 +134,7 @@ def presentation(ui):
     assert ui.script("return !!document.querySelector('.presentation-note')"), 'first click after right-click works normally'
     ui.press_key('\ue00c')
     ui.press_key('l')
-    assert ui.script("return !!document.querySelector('.presentation-laser')")
+    assert ui.script("return !!document.querySelector('.presentation-laser') && !document.querySelector('.presentation-ink path')"), 'the next laser session starts empty'
     ui.press_key('l')
     assert not ui.script("return !!document.querySelector('.presentation-laser')")
     ui.press_key('b')
@@ -199,28 +199,36 @@ def presentation_laser(ui):
     assert ui.script("return !!document.querySelector('.presentation-pulse') && !document.querySelector('.presentation-ink path')"), 'small movements count as a click'
     wait_for(lambda: ui.script("return !document.querySelector('.presentation-pulse')"), 'pulse fades')
     ui.drag_points([120, 180, 310, 250])
-    assert ui.script("""const ink=document.querySelector('.presentation-ink'), path=ink.querySelector('path'),
-        fade=ink.getAnimations()[0];
-        if (!fade || !path || path.getTotalLength()<190 || document.querySelector('.presentation-pulse')) return false;
-        const timing=fade.effect.getTiming();
-        fade.pause(); fade.currentTime=3300;
-        return timing.delay===3000 && timing.duration===600 && getComputedStyle(ink).opacity<1"""), 'draw a line and start fading after three seconds'
+    assert ui.script("""const path=document.querySelector('.presentation-ink path');
+        const start=path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
+        return Math.abs(start.x-120)<1 && Math.abs(start.y-180)<1 &&
+            path.getTotalLength()>190 && !document.querySelector('.presentation-pulse')"""), 'stroke starts under the pointer'
     ui.drag_points([310, 250, 160, 300])
-    assert ui.script("""const ink=document.querySelector('.presentation-ink'), fade=ink.getAnimations()[0];
-        if (ink.childElementCount!==2 || getComputedStyle(ink).opacity!=='1' || fade.currentTime>=3000) return false;
-        fade.finish(); return true"""), 'drawing again renews all strokes'
-    wait_for(lambda: ui.script("return !document.querySelector('.presentation-ink path')"), 'temporary strokes removed')
-    ui.drag_points([200, 200, 400, 180])
+    assert ui.script("""const ink=document.querySelector('.presentation-ink');
+        return ink.childElementCount===2 && !ink.getAnimations({subtree:true}).length &&
+            getComputedStyle(ink).opacity==='1'"""), 'strokes stay visible without a fade'
+    width = "return document.querySelector('.presentation-ink path').getBoundingClientRect().width"
+    before_zoom = ui.script(width)
+    ui.press_key('=')
+    assert ui.script(width) > before_zoom and ui.script("""const path=document.querySelector('.presentation-ink path');
+        return getComputedStyle(path).vectorEffect==='non-scaling-stroke'"""), 'strokes zoom with the map at a constant line weight'
+    ui.press_key('?')
+    ui.press_key('\ue00c')
     ui.press_key('\ue014')
-    assert ui.script("""return !!document.querySelector('.presentation .selected[data-drop-key=detail]') &&
-        !!document.querySelector('.presentation-laser') && !document.querySelector('.presentation-ink path')"""), 'changing topics clears ink and keeps the laser'
+    wait_for(lambda: ui.script("""const stage=document.querySelector('.presentation-stage');
+        return !stage.getAnimations().length && getComputedStyle(document.querySelector('.presentation-ink')).transform===
+            getComputedStyle(stage).transform"""), 'ink follows the camera to the next topic')
+    assert ui.script("""const ink=document.querySelector('.presentation-ink');
+        return !!document.querySelector('.presentation .selected[data-drop-key=detail]') &&
+            getComputedStyle(ink).visibility==='visible' && ink.childElementCount===2"""), 'help and topic changes keep all strokes'
     request(ui.api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "actions": [
         {"type": "pointerMove", "duration": 0, "x": 80, "y": 200}, {"type": "pointerDown", "button": 0},
         {"type": "pointerMove", "duration": 100, "x": 160, "y": 220}]}]})
     ui.press_key('l')
     request(ui.api + '/actions', {"actions": [{"type": "pointer", "id": "mouse", "actions": [
         {"type": "pointerUp", "button": 0}]}]})
-    assert ui.script("return !!document.querySelector('.presentation .selected[data-drop-key=detail]')"), 'releasing after leaving the laser must not navigate'
+    assert ui.script("""return !!document.querySelector('.presentation .selected[data-drop-key=detail]') &&
+        !document.querySelector('.presentation-ink')"""), 'leaving the laser mid-stroke clears ink without navigating'
     ui.script("document.elementFromPoint(10,10).click()")
     assert not ui.script("return !!document.querySelector('.presentation.focused')")
 

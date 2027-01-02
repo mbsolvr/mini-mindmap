@@ -62,7 +62,7 @@ Choose **Present** beside **Layout** or press `F5` to start from the overview. P
 - Use `←` / `PageUp` and `→` / `PageDown` / `Space` to visit visible topics in visual depth-first order. Press `R` to reveal children one by one.
 - Use `↓` / `↑` to move between siblings, `Enter` for a child and `Backspace` for the parent. `Home` returns to the overview and `End` jumps to the last topic.
 - Press `N` or click the note icon to read the current topic’s note. The overview shows the central topic’s note. Press `O` or `G` to search the outline, `↑` / `↓` to choose a result and `Enter` to jump.
-- Press `L` to use the laser pointer. Click to pulse or hold the left button and drag to draw. All strokes start fading three seconds after the last stroke. Changing the view clears them. Right-click or press `L` again to clear the pointer and continue on the same topic.
+- Press `L` to use the laser pointer. Click to pulse or hold the left button and drag to draw. Strokes stay on the map as you zoom or change topics. Right-click or press `L` again to clear all strokes and resume navigation on the current topic.
 - Use `B` / `W` for a black or white screen and `F` / `F11` for fullscreen.
 - Drag or scroll to pan and press `+` / `-` to zoom. Press `0` or click **Reset view** to restore the framing and focus.
 

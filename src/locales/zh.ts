@@ -12,7 +12,7 @@ export default {
   "Exit presentation": "退出演示",
   "Reveal step by step": "逐项揭示子节点",
   "Laser pointer": "激光笔",
-  "Laser pointer · Drag to draw, right-click to exit": "激光笔 · 拖动画线，右击退出",
+  "Laser pointer · Drag to draw, right-click to clear and exit": "激光笔 · 拖动画线，右击清除笔迹并退出",
   "Blank screen": "息屏",
   Fullscreen: "全屏",
   "Keyboard shortcuts": "快捷键",

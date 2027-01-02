@@ -532,7 +532,7 @@ main {
   z-index: 1;
   pointer-events: none;
 }
-.presentation-ink,
+.presentation-laser path,
 .presentation-laser-trail {
   fill: none;
   stroke: #ef4444;
@@ -543,9 +543,10 @@ main {
   stroke-width: 3.5;
   opacity: 0.45;
 }
-.presentation-ink {
+.presentation-laser path {
   stroke-width: 3;
   stroke-opacity: 0.8;
+  vector-effect: non-scaling-stroke;
 }
 .presentation-laser-halo {
   fill: #ef4444;
