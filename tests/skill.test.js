@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 import { createArchive, readArchive } from "../src/archive.ts";
+import { MAX_DOCUMENT_CHARS, MAX_IMAGE_BYTES } from "../src/limits.ts";
 import { parseDocument, serializeWorkspace, workspaceFromDocument } from "../src/model.ts";
 import { checkStandaloneSkill, SKILL_DIR } from "../scripts/build-skill.mjs";
 
@@ -155,6 +156,24 @@ test("skill creates independent tabs, reads branches, reports accurate counts an
   writeFileSync(file("upper.minimap"), upperArchive);
   run("export", "upper.minimap", "--tab", "2", "--topic", upperDoc.tabs[1].tree.key, "-o", "upper.png");
   assert.deepEqual(readFileSync(file("upper.png")), png);
+});
+
+test("skill checks expanded image references before serialization, counting only retained attachments", t => {
+  const { file, run, plan } = session(t);
+  const image = Buffer.alloc(MAX_IMAGE_BYTES);
+  image.write("GIF89a");
+  writeFileSync(file("shared.gif"), image);
+  const count = Math.floor(MAX_DOCUMENT_CHARS / (Math.ceil(image.length / 3) * 4)) + 1;
+  const targets = Array.from({ length: count }, (_, i) => ({ text: "Frame " + i }));
+  const operations = [
+    { op: "add_tab", content: "# Frames\n" + targets.map(({ text }) => "- " + text).join("\n") },
+    ...targets.map(target => ({ op: "image", tab: 1, target, file: "shared.gif" })),
+  ];
+  const create = () => run("create", plan(operations), "--image", "shared.gif", "-o", "frames.minimap");
+  assert.throws(create, /Images exceed document size limit/);
+  assert.ok(!existsSync(file("frames.minimap")));
+  for (const target of targets) operations.push({ op: "set", tab: 1, target, image: null });
+  assert.equal(create().tabs, 1);
 });
 
 test("skill supports tab management, balancing, unrelate, collapsed, side, and field clearing", async t => {

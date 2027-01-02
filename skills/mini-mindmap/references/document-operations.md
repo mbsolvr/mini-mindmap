@@ -41,6 +41,8 @@ node scripts/minimap.mjs create lesson.json --image border.gif -o illustrated.mi
 
 Supply each approved local image explicitly with `--image PATH`. The JSON `file` is its basename. Use distinct basenames, including the extension. Every `--image` argument must be referenced by an `image` operation. PNG, JPEG, WebP and GIF are supported up to 10 MiB each. The helper checks signatures. Inspect the actual visual separately. Markdown image syntax does not attach files.
 
+You may reuse a supplied image on multiple topics. Each reference in the final workspace counts toward the expanded document limit, even when the archive stores a single copy.
+
 ## Read only the context you need
 
 ```sh

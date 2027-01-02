@@ -4372,6 +4372,16 @@ var revisionOf = (data) => createHash("sha256").update(data).digest("hex");
 var decodeArchive = async (data) => workspaceFromDocument(parseDocument(await readArchive(data.toString("base64"))));
 async function writeMap(output, workspace, source, revision) {
   if (extname(output).toLowerCase() !== ".minimap") throw new Error("Use a new .minimap output path");
+  let imageChars = 0;
+  function countImages(node) {
+    imageChars += node.image?.src.length ?? 0;
+    if (imageChars > MAX_DOCUMENT_CHARS) throw new Error("Images exceed document size limit");
+    node.children.forEach(countImages);
+  }
+  for (const map of workspace.tabs) {
+    countImages(map.tree);
+    map.floatingTopics?.forEach((topic) => countImages(topic.tree));
+  }
   const data = Buffer.from(await createArchive(serializeWorkspace(workspace)), "base64");
   if (!sameSnapshot(await decodeArchive(data), workspace)) throw new Error("Round-trip mismatch");
   if (revision && revisionOf(bytes(source, MAX_ARCHIVE_BYTES)) !== revision)
