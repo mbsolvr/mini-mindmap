@@ -32,7 +32,7 @@ Run `python tests/ui_smoke.py` for all browser scenarios. For a focused check
 use `python tests/ui_smoke.py --scenario clipboard`. Other choices are
 `metadata`, `launch`, `zoom`, `workspace` and `presentation`. The presentation
 scenario checks branch order, indexed child reveal, keyboard focus, fullscreen
-restoration, large maps, reduced motion, read-only
+restoration, large maps, laser drawing and dismissal, reduced motion, read-only
 interactions and the editor view after exit. Each choice starts with a fresh
 profile. The test server disables Vite file watching to avoid scanning build
 outputs or reloading a scenario mid-run. Start a new run after changing source.

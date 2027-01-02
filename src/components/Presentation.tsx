@@ -29,6 +29,7 @@ import {
 import type { MapContent } from "../types.ts";
 import { ToolButton } from "./AppMenu.tsx";
 import { branchPath } from "./BranchLayer.tsx";
+import PresentationLaser from "./PresentationLaser.tsx";
 
 interface Props {
   mapRef: RefObject<HTMLElement | null>;
@@ -322,6 +323,7 @@ async function applyFullscreen(enabled: boolean): Promise<boolean> {
   return !!document.fullscreenElement;
 }
 
+const laserHelp = "Laser pointer · Drag to draw, right-click to exit";
 const shortcutGroups = [
   {
     heading: "Navigation",
@@ -349,7 +351,7 @@ const shortcutGroups = [
     items: [
       ["N", "Topic note"],
       ["O / G", "Outline"],
-      ["L", "Laser pointer (right-click to exit)"],
+      ["L", laserHelp],
       ["B / W", "Blank screen (black / white)"],
       ["?", "Keyboard shortcuts"],
       ["Esc", "Close overlay / Exit presentation"],
@@ -371,10 +373,6 @@ export default function Presentation({
   const cards = useRef(new Map<string, HTMLElement>());
   const outlineInput = useRef<HTMLInputElement>(null);
   const highlightedRow = useRef<HTMLButtonElement>(null);
-  const laserDot = useRef<SVGCircleElement>(null);
-  const laserHalo = useRef<SVGCircleElement>(null);
-  const laserTrail = useRef<SVGPolylineElement>(null);
-  const laserSamples = useRef<{ x: number; y: number; t: number }[]>([]);
   const timer = useRef<number>(0);
   const mountedRef = useRef(false);
   const cameraRef = useRef<PresentationCamera>({ x: 0, y: 0, scale: 1 });
@@ -407,9 +405,6 @@ export default function Presentation({
   const [outlineQuery, setOutlineQuery] = useState("");
   const [outlineCursor, setOutlineCursor] = useState(0);
   const [laser, setLaser] = useState(false);
-  const [pulses, setPulses] = useState<{ id: number; x: number; y: number }[]>(
-    [],
-  );
   const [curtain, setCurtain] = useState<"black" | "white" | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -560,33 +555,6 @@ export default function Presentation({
     highlightedRow.current?.scrollIntoView({ block: "nearest" });
   }, [outlineOpen, outlineCursor, filteredItems]);
 
-  useEffect(() => {
-    if (!laser) {
-      laserSamples.current = [];
-      return;
-    }
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
-    function tick() {
-      const now = performance.now();
-      const samples = laserSamples.current.filter(
-        (point) => now - point.t < 180,
-      );
-      laserSamples.current = samples;
-      if (laserTrail.current) {
-        laserTrail.current.setAttribute(
-          "points",
-          reduced
-            ? ""
-            : samples.map((point) => `${point.x},${point.y}`).join(" "),
-        );
-      }
-      raf = requestAnimationFrame(tick);
-    }
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [laser]);
-
   function navigateTo(next: PresentationPosition) {
     setPosition(next);
     wake();
@@ -641,18 +609,8 @@ export default function Presentation({
 
   function toggleLaser() {
     setLaser((active) => !active);
-    setPulses([]);
     restoreFocus();
     wake();
-  }
-
-  function spawnPulse(x: number, y: number) {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = Date.now() + Math.random();
-    setPulses((list) => [...list, { id, x, y }]);
-    window.setTimeout(() => {
-      setPulses((list) => list.filter((item) => item.id !== id));
-    }, 520);
   }
 
   function handleDismiss() {
@@ -689,29 +647,7 @@ export default function Presentation({
       aria-label={t("Present")}
       onPointerMove={(event) => {
         wake();
-        if (laser && dialog.current) {
-          const rect = dialog.current.getBoundingClientRect();
-          const x = event.clientX - rect.left;
-          const y = event.clientY - rect.top;
-          const overChrome = !!(event.target as Element).closest(
-            ".presentation-controls,.presentation-breadcrumbs,.presentation-note,.presentation-outline,.presentation-help",
-          );
-          const visible = !overChrome && !curtain && !lightbox;
-          if (laserDot.current) {
-            laserDot.current.setAttribute("cx", String(x));
-            laserDot.current.setAttribute("cy", String(y));
-            laserDot.current.style.opacity = visible ? "1" : "0";
-          }
-          if (laserHalo.current) {
-            laserHalo.current.setAttribute("cx", String(x));
-            laserHalo.current.setAttribute("cy", String(y));
-            laserHalo.current.style.opacity = visible ? "0.38" : "0";
-          }
-          if (visible) {
-            laserSamples.current.push({ x, y, t: performance.now() });
-            if (laserSamples.current.length > 18) laserSamples.current.shift();
-          }
-        }
+        if (laser) return;
         const pan = panRef.current;
         if (pan && pan.id === event.pointerId && stage.current) {
           const dx = event.clientX - pan.startX;
@@ -733,14 +669,9 @@ export default function Presentation({
         }
       }}
       onPointerDown={(event) => {
-        if (
-          event.button !== 0 ||
-          laser ||
-          curtain ||
-          lightbox ||
-          helpOpen
-        )
-          return;
+        if (event.button !== 0) return;
+        suppressClickRef.current = false;
+        if (curtain || lightbox || helpOpen) return;
         const target = event.target as Element;
         if (
           target.closest(
@@ -748,6 +679,11 @@ export default function Presentation({
           )
         )
           return;
+        if (laser) {
+          // The laser may be switched off before this press releases.
+          suppressClickRef.current = true;
+          return;
+        }
         panRef.current = {
           id: event.pointerId,
           startX: event.clientX,
@@ -817,9 +753,7 @@ export default function Presentation({
           )
         )
           return;
-        if (laser && dialog.current) {
-          const rect = dialog.current.getBoundingClientRect();
-          spawnPulse(event.clientX - rect.left, event.clientY - rect.top);
+        if (laser) {
           restoreFocus();
           return;
         }
@@ -1143,32 +1077,9 @@ export default function Presentation({
         </aside>
       )}
 
-      {laser && (
-        <svg className="presentation-laser" aria-hidden="true">
-          <polyline ref={laserTrail} className="presentation-laser-trail" />
-          <circle
-            ref={laserHalo}
-            className="presentation-laser-halo"
-            r="14"
-            style={{ opacity: 0 }}
-          />
-          <circle
-            ref={laserDot}
-            className="presentation-laser-dot"
-            r="5"
-            style={{ opacity: 0 }}
-          />
-        </svg>
+      {laser && !lightbox && !curtain && !helpOpen && (
+        <PresentationLaser stage={stage} />
       )}
-
-      {pulses.map((pulse) => (
-        <span
-          key={pulse.id}
-          className="presentation-pulse"
-          style={{ left: pulse.x, top: pulse.y }}
-          aria-hidden="true"
-        />
-      ))}
 
       {lightbox && (
         <div
@@ -1300,7 +1211,7 @@ export default function Presentation({
         />
         <ToolButton
           name="Laser pointer"
-          shortcut="L"
+          title={`${t(laserHelp)} (L)`}
           aria-pressed={laser}
           onClick={toggleLaser}
         />

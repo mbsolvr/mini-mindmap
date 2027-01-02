@@ -12,7 +12,7 @@ export default {
   "Exit presentation": "발표 종료",
   "Reveal step by step": "하위 주제 단계별 표시",
   "Laser pointer": "레이저 포인터",
-  "Laser pointer (right-click to exit)": "레이저 포인터(우클릭으로 종료)",
+  "Laser pointer · Drag to draw, right-click to exit": "레이저 포인터 · 드래그하여 그리기, 우클릭으로 종료",
   "Blank screen": "빈 화면",
   Fullscreen: "전체 화면",
   "Keyboard shortcuts": "단축키",
