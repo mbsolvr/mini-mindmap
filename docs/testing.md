@@ -26,6 +26,10 @@ and unsupported versions. Recovery tests cover both malformed and v2 drafts.
 The TypeScript and Rust suites read shared byte limits from `tests/fixtures/limits.json`.
 The version bump tests use temporary copies and a local Git repository as origin.
 
+Run `node --test tests/skill.test.js` for offline agent operations. These tests edit
+a temporary copy of the v4 reference workspace, compare the resulting document,
+and check revision conflicts, validation failures, topic references and media.
+
 ## Commands
 
 Run `python tests/ui_smoke.py` for all browser scenarios. For a focused check
