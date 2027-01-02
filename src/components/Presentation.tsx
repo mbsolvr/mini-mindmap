@@ -47,14 +47,6 @@ function cardKey(card: HTMLElement | null): string | null {
   return card.dataset.dropKey || card.dataset.noteKey || null;
 }
 
-function findCard(root: ParentNode | null, key: string | null): HTMLElement | null {
-  if (!root || !key) return null;
-  const escaped = CSS.escape(key);
-  return root.querySelector<HTMLElement>(
-    `[data-drop-key="${escaped}"], [data-note-key="${escaped}"]`,
-  );
-}
-
 function stageCenter(stage: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = stage.parentElement!;
   return { width, height, cx: width / 2, cy: height / 2 - 24 };
@@ -69,7 +61,7 @@ function cameraTransform(
 }
 
 // A DOM copy retains the measured layout and curves without any editor listeners.
-function snapshot(source: HTMLElement) {
+function snapshot(source: HTMLElement, cards: Map<string, HTMLElement>) {
   const map = source.cloneNode(true) as HTMLElement;
   map.style.marginLeft = "0";
   map.style.transform = "none";
@@ -91,6 +83,8 @@ function snapshot(source: HTMLElement) {
     });
   map.querySelectorAll("[title]").forEach((el) => el.removeAttribute("title"));
   for (const card of map.querySelectorAll<HTMLElement>(topics)) {
+    const key = cardKey(card);
+    if (key) cards.set(key, card);
     const input = card.querySelector("textarea");
     card.setAttribute("role", "button");
     card.setAttribute(
@@ -110,6 +104,7 @@ function snapshot(source: HTMLElement) {
 
 interface FrameResult {
   camera: PresentationCamera;
+  card: HTMLElement | null;
   parent: HTMLElement | null;
   group: HTMLElement[];
   contextCards: HTMLElement[];
@@ -119,13 +114,14 @@ interface FrameResult {
 
 function frame(
   stage: HTMLElement,
-  card: HTMLElement | null,
+  cards: ReadonlyMap<string, HTMLElement>,
   item: PresentationItem | undefined,
   revealMode: boolean,
   revealed: number,
   animate: boolean,
 ): FrameResult {
   const map = stage.firstElementChild as HTMLElement;
+  const card = item ? cards.get(item.key) ?? null : null;
   const { width, height, cx, cy } = stageCenter(stage);
   const from = getComputedStyle(stage).transform;
   stage.getAnimations().forEach((animation) => animation.cancel());
@@ -137,22 +133,13 @@ function frame(
       ?.parentElement?.closest(".node-row")
       ?.querySelector<HTMLElement>(":scope > .node") || null;
 
-  let childCards: HTMLElement[] = [];
-  if (card && item?.childKeys.length) {
-    childCards = item.childKeys
-      .map((key) => findCard(map, key))
-      .filter((el): el is HTMLElement => !!el);
-  } else if (card) {
-    childCards = Array.from(
-      card.parentElement?.querySelectorAll<HTMLElement>(
-        ":scope > .children > .branch > .node-row > .node",
-      ) || [],
-    );
+  const group = card ? [card] : [];
+  if (card && item) {
+    for (const key of revealMode ? item.childKeys.slice(0, revealed) : item.childKeys) {
+      const child = cards.get(key);
+      if (child) group.push(child);
+    }
   }
-  const visibleChildren = revealMode
-    ? childCards.slice(0, revealed)
-    : childCards;
-  const group = card ? [card, ...visibleChildren] : [];
 
   const summaryGroup = card?.closest<HTMLElement>(".summary-group") || null;
   const summaryBracket =
@@ -163,7 +150,7 @@ function frame(
   const contextCards: HTMLElement[] = [];
   if (summaryBracket && item?.summaryTopics?.length) {
     for (const memberKey of item.summaryTopics) {
-      const member = findCard(map, memberKey);
+      const member = cards.get(memberKey);
       if (member) contextCards.push(member);
     }
   }
@@ -266,6 +253,7 @@ function frame(
 
   return {
     camera,
+    card,
     parent,
     group,
     contextCards,
@@ -380,6 +368,7 @@ export default function Presentation({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const cards = useRef(new Map<string, HTMLElement>());
   const outlineInput = useRef<HTMLInputElement>(null);
   const highlightedRow = useRef<HTMLButtonElement>(null);
   const laserDot = useRef<SVGCircleElement>(null);
@@ -449,13 +438,13 @@ export default function Presentation({
   }, []);
 
   const restoreFocus = useCallback(() => {
-    const card = findCard(stage.current, position.key);
+    const card = position.key ? cards.current.get(position.key) : null;
     (card ?? dialog.current)?.focus({ preventScroll: true });
   }, [position.key]);
 
   useLayoutEffect(() => {
     const root = dialog.current!;
-    const map = snapshot(mapRef.current!);
+    const map = snapshot(mapRef.current!, cards.current);
     stage.current!.append(map);
     root.showModal();
     wake();
@@ -489,18 +478,18 @@ export default function Presentation({
         if (initial !== current) await applyFullscreen(initial);
       });
       root.close();
+      cards.current.clear();
       map.remove();
     };
   }, [mapRef, wake]);
 
   useLayoutEffect(() => {
     const view = stage.current!;
-    const card = findCard(view, position.key);
     const animate = mountedRef.current;
     mountedRef.current = true;
     const result = frame(
       view,
-      card,
+      cards.current,
       currentItem,
       revealMode,
       position.revealed,
@@ -510,6 +499,7 @@ export default function Presentation({
     autoCameraRef.current = result.camera;
     setManualView(false);
 
+    const { card } = result;
     card?.classList.add("selected");
     result.parent?.classList.add("presentation-parent");
     result.contextCards.forEach((el) => el.classList.add("presentation-parent"));
@@ -526,7 +516,7 @@ export default function Presentation({
     function resize() {
       const resized = frame(
         view,
-        card,
+        cards.current,
         currentItem,
         revealMode,
         position.revealed,
