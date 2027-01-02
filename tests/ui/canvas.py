@@ -105,6 +105,9 @@ def presentation(ui):
     assert ui.script("return !!document.querySelector('.presentation-help')")
     ui.press_key('\ue00c')  # Esc closes help without exiting presentation
     assert ui.script("return !!document.querySelector('.presentation[open]') && !document.querySelector('.presentation-help')")
+    ui.press_key('?')
+    ui.script("document.elementFromPoint(10,10).click()")
+    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-help')"), 'dismissing help keeps the current topic'
     ui.press_key('l')
     assert ui.script("return !!document.querySelector('.presentation.laser-active .presentation-laser')")
     ui.click('.presentation [data-drop-key=detail] .topic-note-badge')

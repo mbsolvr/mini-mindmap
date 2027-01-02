@@ -1200,9 +1200,9 @@ export default function Presentation({
       {helpOpen && (
         <div
           className="overlay presentation-help-backdrop"
-          onClick={() => {
-            setHelpOpen(false);
-            requestAnimationFrame(restoreFocus);
+          onClick={(event) => {
+            event.stopPropagation();
+            handleDismiss();
           }}
         >
           <div
