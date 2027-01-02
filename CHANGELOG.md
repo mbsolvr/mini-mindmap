@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Present summaries of independent topics once and omit them when all members are hidden or collapsed.
+
 - Choose **Present** or press `F5` (`Shift+F5` from the selected topic) to present the current map in a read-only view with visual depth-first navigation, sibling/parent/child traversal, step-by-step child reveal, breadcrumbs, progress indicator, quick-jump outline search, topic notes, image lightbox preview, validated external links, manual zoom/pan, fullscreen toggle, laser pointer, black/white screen curtain, and shortcut reference (`?`).
 
 ## 0.4.0 — 2027-01-01

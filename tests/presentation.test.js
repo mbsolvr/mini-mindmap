@@ -133,6 +133,25 @@ test("presentation model builds visual DFS order with summaries, floating object
   assert.deepEqual(fn1.siblingKeys, ["ft1", "fn1"]);
 });
 
+test("floating summaries appear once and stay out of navigation when hidden", () => {
+  const doc = {
+    tree: node("root", { summaries: [{ key: "s", topics: ["a", "b"] }] }),
+    floatingTopics: ["a", "b", "s"].map((key, i) => ({
+      tree: node(key, { children: [node(key + "1")] }),
+      x: i * 200, y: 0,
+    })),
+  };
+  const model = buildPresentationModel(doc, "mindmap");
+  assert.deepEqual(model.items.map(item => item.key), ["a", "a1", "b", "b1", "s", "s1"]);
+  assert.deepEqual(model.byKey.get("b").siblingKeys, ["a", "b"]);
+  assert.equal(stepPrev(model, { key: "s", revealed: 0 }, false).key, "b1");
+
+  doc.floatingTopics[0].tree.collapsed = doc.floatingTopics[1].tree.collapsed = true;
+  const hidden = buildPresentationModel(doc, "mindmap");
+  assert.deepEqual(hidden.items.map(item => item.key), ["a", "b"]);
+  assert.equal(hidden.byKey.has("s"), false);
+});
+
 test("linear stepping, progressive reveal and hierarchy navigation stay consistent", () => {
   const doc = {
     tree: node("root", {

@@ -163,7 +163,9 @@ export function buildPresentationModel(
     walkSubtree(branch, 1, null, [], topBranchKeys, "topic");
   }
 
-  const floatingTopics = doc.floatingTopics || [];
+  const floatingTopics = (doc.floatingTopics || []).filter(
+    ({ tree }) => !summaryKeys.has(tree.key),
+  );
   const floatingNotes = doc.floatingNotes || [];
   const floatingTopKeys = [
     ...floatingTopics.map((topic) => topic.tree.key),
