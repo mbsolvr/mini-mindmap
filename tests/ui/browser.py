@@ -47,7 +47,7 @@ BRIDGE = """(() => {
       throw new Error('Unexpected test command: ' + command);
     } },
     event: { listen: async (_event, handler) => { state.launchListener = handler; return () => { state.launchListener = null; }; } },
-    window: { getCurrentWindow: () => ({ setTitle: async title => { state.title = title; }, destroy: async () => { state.destroyed = true; }, onCloseRequested: async handler => { state.close = handler; return () => {}; } }) }
+    window: { getCurrentWindow: () => ({ setTitle: async title => { state.title = title; }, destroy: async () => { state.destroyed = true; }, isFullscreen: async () => !!state.fullscreen, setFullscreen: async value => { state.fullscreen = !!value; }, onCloseRequested: async handler => { state.close = handler; return () => {}; } }) }
   };
 })();"""
 

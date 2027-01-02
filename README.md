@@ -56,9 +56,9 @@ Click **Save** or press `Ctrl+S` to save the entire workspace. Choose a `.minima
 
 ### Present a map
 
-Choose **Present** beside **Layout** or press `F5`. The current map fills the app window. Collapsed branches stay collapsed. Click a topic to focus on it and its visible children. You can also focus on a summary, independent topic or floating note.
+Choose **Present** beside **Layout** or press `F5` to start from the overview, or press `Shift+F5` to start from the selected topic. Collapsed branches stay collapsed. Click any topic, summary, independent topic or floating note to focus on it, or click an image, note icon or link on a topic to preview it in read-only mode.
 
-Use `←` and `→` to visit the main branches in outline order. Click the central topic or empty canvas to see the whole map. Move the pointer to show the controls again. Press `Esc` to return to your previous selection, zoom and canvas position. Presenting adds no undo steps and leaves the file unchanged.
+Use `←` / `PageUp` and `→` / `PageDown` / `Space` to step through every visible topic in visual depth-first order. Use `↓` / `↑` to move between siblings, `Enter` to drill into a child, `Backspace` to return to the parent, and `Home` / `End` to jump to the overview or last topic. Press `R` to reveal direct children one by one, `N` for topic notes, `O` or `G` for quick-jump outline search, `L` for a laser pointer, `B` / `W` for a black or white screen curtain, `F` / `F11` for fullscreen, `+` / `-` / wheel / drag to adjust zoom and pan (`0` to reset), and `?` for the shortcut reference. Move the pointer to show the breadcrumbs and controls again. Press `Esc` to close active overlays and return to your previous selection, zoom and canvas position. Presenting adds no undo steps and leaves the file unchanged.
 
 ### Files and tabs
 
@@ -84,9 +84,12 @@ New tabs and imports are limited to 100 tabs per workspace. Larger existing `.mi
 | `Shift+Enter` | Add a line while editing |
 | `Esc` | Stop editing |
 | `F2` | Edit the selected topic |
-| `F5` | Present the current map |
-| `←` / `PageUp` · `→` / `PageDown` / `Space` | Previous / next main branch during a presentation |
-| `Home` / `Esc` | Show the whole map / exit the presentation |
+| `F5` / `Shift+F5` | Present from overview / from the selected topic |
+| `←` / `PageUp` · `→` / `PageDown` / `Space` | Previous / next step during a presentation |
+| `↓` / `↑` · `Enter` / `Backspace` | Sibling / child and parent navigation during a presentation |
+| `R` / `N` / `O` (`G`) / `L` | Reveal step by step / notes / quick-jump outline / laser pointer |
+| `B` / `W` · `F` (`F11`) · `?` | Black or white curtain / fullscreen / presentation shortcuts |
+| `Home` / `End` / `0` / `Esc` | Overview / last topic / reset view / exit presentation |
 | `Delete` / `Backspace` | Delete the selected topic |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |

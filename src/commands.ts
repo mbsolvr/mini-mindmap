@@ -14,13 +14,14 @@ export const commands = {
   files: { name: "Workspace files", shortcut: "Alt+F" },
   layout: { name: "Layout", shortcut: "Alt+S" },
   present: { name: "Present", shortcut: "F5" },
+  presentFromSelection: { name: "Present from topic", shortcut: "Shift+F5" },
   settings: { name: "Settings", shortcut: "Alt+O" },
 } as const;
 
 export function shortcut(event: KeyboardEvent) {
   const ctrl = event.ctrlKey || event.metaKey;
   if (!ctrl && !event.altKey)
-    return event.shiftKey ? "" : event.key.toUpperCase();
+    return (event.shiftKey ? "Shift+" : "") + event.key.toUpperCase();
   if (ctrl && event.altKey) return "";
   const modifier = ctrl ? "Ctrl+" : "Alt+";
   return modifier + (event.shiftKey ? "Shift+" : "") + event.key.toUpperCase();

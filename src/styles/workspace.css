@@ -266,8 +266,15 @@ main {
 .presentation .relation-layer * {
   pointer-events: none;
 }
+.presentation .node img {
+  cursor: zoom-in;
+}
+.presentation .topic-note-badge,
+.presentation .open-link {
+  cursor: pointer;
+}
 .presentation.focused :is(.node, .floating-note):not(.presentation-topic),
-.presentation.focused :is(.branch-layer > path:first-child, .relation-layer, .summary-bracket) {
+.presentation.focused :is(.branch-layer > path:first-child, .relation-layer > g:not(.presentation-relation), .summary-bracket:not(.presentation-highlight)) {
   opacity: .19;
 }
 .presentation.focused .node.presentation-parent:not(.presentation-topic) {
@@ -277,16 +284,378 @@ main {
   stroke: var(--ui-accent);
   stroke-width: 1.9px;
 }
+.presentation.laser-active,
+.presentation.laser-active :is(.node, .floating-note, .node img, .topic-note-badge, .open-link) {
+  cursor: none;
+}
+.presentation.laser-active :is(.presentation-controls, .presentation-breadcrumbs, .presentation-note, .presentation-outline, .presentation-help, .presentation-lightbox, .presentation-curtain) {
+  cursor: default;
+}
+.presentation.laser-active :is(.presentation-controls, .presentation-breadcrumbs, .presentation-note, .presentation-outline, .presentation-help) button {
+  cursor: pointer;
+}
 .presentation-controls {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
   color: var(--ui-text);
-  gap: 4px;
+  gap: 3px;
   --control-size: 34px;
-  --control-icon: 18px;
+  --control-icon: 17px;
+}
+.presentation-controls button:hover:not(:disabled),
+.presentation-controls button[aria-pressed="true"],
+.presentation-controls button[aria-expanded="true"] {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.presentation-controls button.has-note {
+  position: relative;
+}
+.presentation-controls button.has-note::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+.presentation-progress {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  font-size: var(--control-font, 12px);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+.presentation-breadcrumbs {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 16px;
+  max-width: min(560px, calc(100vw - 32px));
+  height: auto;
+  min-height: 34px;
+  padding: 3px 8px;
+  border: 1px solid var(--ui-border);
+  gap: 2px;
+  overflow: hidden;
+  color: var(--ui-text);
+  font-size: var(--control-font, 12px);
+}
+.presentation-breadcrumbs .breadcrumb-segment {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.presentation-breadcrumbs .breadcrumb-sep {
+  color: var(--ui-muted);
+  flex: none;
+}
+.presentation-breadcrumbs .breadcrumb-item {
+  height: 26px;
+  min-width: 0;
+  max-width: 160px;
+  padding: 0 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+  font-size: inherit;
+}
+.presentation-breadcrumbs .breadcrumb-item:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.presentation-breadcrumbs .breadcrumb-item.current {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.presentation-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  flex: none;
+}
+.presentation-panel-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.presentation-panel-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ui-muted);
+}
+.presentation-panel-header button:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.presentation-panel-header .menu-icon {
+  width: 15px;
+  height: 15px;
+}
+.presentation-note {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 16px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(46vh, 360px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--panel-radius, 12px);
+  box-shadow: var(--island-shadow);
+  overflow: hidden;
+}
+.presentation-note-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  font-size: var(--control-font, 13px);
+  line-height: 1.6;
+}
+.presentation-note-body p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.presentation-muted {
+  color: var(--ui-muted);
+}
+.presentation-outline {
+  position: absolute;
+  z-index: 4;
+  top: 14px;
+  bottom: 72px;
+  left: 16px;
+  width: min(300px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--panel-radius, 12px);
+  box-shadow: var(--island-shadow);
+  overflow: hidden;
+}
+.presentation-outline-search {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ui-border);
+  flex: none;
+}
+.presentation-outline-search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-base);
+  color: var(--ui-text);
+  font-size: var(--control-font, 13px);
+}
+.presentation-outline-search input:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
+}
+.presentation-outline-list {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+.presentation-outline-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  text-align: left;
+  color: var(--ui-text);
+  font-size: var(--control-font, 13px);
+}
+.presentation-outline-row:hover,
+.presentation-outline-row.highlighted {
+  background: var(--ui-hover);
+}
+.presentation-outline-row.active {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.presentation-outline-row .outline-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.presentation-outline-row small {
+  flex: none;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.presentation-outline-empty {
+  padding: 16px 10px;
+  text-align: center;
+  color: var(--ui-muted);
+  font-size: var(--control-font, 13px);
+}
+.presentation-laser {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+.presentation-laser-trail {
+  fill: none;
+  stroke: #ef4444;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+.presentation-laser-halo {
+  fill: #ef4444;
+}
+.presentation-laser-dot {
+  fill: #ff2e2e;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.presentation-pulse {
+  position: absolute;
+  z-index: 5;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 2px solid #ef4444;
+  pointer-events: none;
+  animation: presentation-pulse 520ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes presentation-pulse {
+  from {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.presentation-lightbox {
+  z-index: 7;
+}
+.presentation-help-backdrop {
+  z-index: 6;
+}
+.presentation-help {
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(80vh, 560px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--panel-radius, 12px);
+  box-shadow: var(--island-shadow);
+  overflow: hidden;
+}
+.presentation-help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  padding: 16px;
+  overflow-y: auto;
+}
+.presentation-help-grid h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ui-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.presentation-help-grid dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.presentation-help-grid .shortcut-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--control-font, 12px);
+}
+.presentation-help-grid dt {
+  flex: none;
+}
+.presentation-help-grid kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-base);
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.presentation-help-grid dd {
+  margin: 0;
+  color: var(--ui-muted);
+  text-align: right;
+}
+.presentation-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 28px;
+  cursor: pointer;
+}
+.presentation-curtain.black {
+  background: #000;
+  color: #ffffff66;
+}
+.presentation-curtain.white {
+  background: #fff;
+  color: #00000066;
+}
+.presentation-curtain span {
+  font-size: 12px;
+  pointer-events: none;
 }
 @media (pointer: coarse) {
   .presentation-controls {
@@ -294,13 +663,13 @@ main {
   }
 }
 @media (hover: hover) {
-  .presentation.idle .presentation-controls:not(:hover, :has(:focus-visible)) {
+  .presentation.idle :is(.presentation-controls, .presentation-breadcrumbs):not(:hover, :has(:focus-visible)) {
     opacity: 0;
     pointer-events: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .presentation :is(.node, .floating-note, .branch-layer > path, .relation-layer, .summary-bracket, .presentation-controls) {
+  .presentation :is(.node, .floating-note, .branch-layer > path, .relation-layer > g, .summary-bracket, .presentation-controls, .presentation-breadcrumbs) {
     transition: opacity 220ms;
   }
 }

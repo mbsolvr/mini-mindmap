@@ -167,7 +167,7 @@ export default function App() {
     closeRelationMenu: () => setRelationContext(null),
   });
   const [noteFocus, setNoteFocus] = useState<string | null>(null);
-  const [presenting, setPresenting] = useState(false);
+  const [presenting, setPresenting] = useState<{ startKey: string | null } | null>(null);
   const [preview, setPreview] = useState<{ src: string; text: string } | null>(
     null,
   );
@@ -239,7 +239,7 @@ export default function App() {
     setError,
     confirm,
     onOpened: (key) => {
-      setPresenting(false);
+      setPresenting(null);
       setPane("");
       closeMenus();
       setRelationSource(null);
@@ -580,14 +580,16 @@ export default function App() {
   const redo = () => travel(redoRef.current, historyRef.current);
 
   const blocked = () => !!(preview || dragRef.current || panRef.current || openingRef.current);
-  function present() {
+  function present(fromSelection = false) {
     if (busyRef.current || composingRef.current || blocked() ||
         relationSource || canvasRef.current?.matches(":active") ||
         !commitEditor(commitLink)) return;
     finishMotion();
     closeMenus();
     setPane("");
-    setPresenting(true);
+    setPresenting({
+      startKey: fromSelection && selected && selected !== doc.tree.key ? selected : null,
+    });
   }
 
   useGlobalShortcuts({
@@ -773,7 +775,7 @@ export default function App() {
           onUndo={undo}
           onRedo={redo}
           onSave={() => void save(false, true)}
-          onPresent={present}
+          onPresent={() => present(false)}
           togglePanel={togglePanel}
           openSettings={openSettings}
           addChild={(sibling) => addChild(selected, sibling)}
@@ -1126,9 +1128,12 @@ export default function App() {
         {presenting && (
           <Presentation
             mapRef={mapRef}
-            tree={doc.tree}
+            doc={doc}
+            layout={layout}
             theme={theme}
-            onExit={() => setPresenting(false)}
+            initialKey={presenting.startKey}
+            onOpenLink={handlers.link}
+            onExit={() => setPresenting(null)}
           />
         )}
         {closeTarget && (

@@ -167,6 +167,8 @@ export default function RelationLayer({
         return (
           <g
             key={relation.relKey}
+            data-from={relation.from}
+            data-to={relation.to}
             className={selected === path.index ? "relation-selected" : ""}
           >
             <path

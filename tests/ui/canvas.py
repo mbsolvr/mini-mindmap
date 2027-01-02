@@ -9,7 +9,8 @@ def presentation(ui):
                'tree': topic('root', layout='mindmap', template='midnight', children=[
                    topic('first', children=[topic('detail', notes='private note'), topic('another')]),
                    topic('summary'), topic('second', side='left', collapsed=True, children=[topic('hidden')])],
-                   summaries=[{'key': 'summary', 'topics': ['detail', 'another']}]),
+                   summaries=[{'key': 'summary', 'topics': ['detail', 'another']}],
+                   relations=[{'relKey': 'rel1', 'from': 'detail', 'to': 'second', 'label': 'link'}]),
                'floatingTopics': [{'tree': topic('extra'), 'x': -90, 'y': -110}]}
     ui.script("localStorage.setItem('mini-mindmap-language','en'); sessionStorage.setItem('recovery',arguments[0])", json.dumps(fixture))
     request(ui.api + '/refresh', {})
@@ -23,38 +24,97 @@ def presentation(ui):
     editor = "return [document.querySelector('.map').style.transform,document.querySelector('.node.selected')?.dataset.dropKey,__miniTest.saved]"
     before = ui.script(editor)
     assert before[1] == 'second'
-    ui.script("""for(const opts of [{isComposing:true},{keyCode:229},{repeat:true},{shiftKey:true}])
+    ui.script("""for(const opts of [{isComposing:true},{keyCode:229},{repeat:true}])
         window.dispatchEvent(new KeyboardEvent('keydown',{key:'F5',cancelable:true,...opts}))""")
     assert not ui.script("return !!document.querySelector('.presentation')")
-    ui.press_key('\ue035')  # F5
-    wait_for(lambda: ui.script("return !!document.querySelector('.presentation[open]')"), 'presentation')
-    assert ui.script("""const d=document.querySelector('.presentation'), r=d.getBoundingClientRect();
-        return d.dataset.template==='midnight' && r.width===innerWidth && r.height===innerHeight &&
-        !d.querySelector('[data-drop-key=hidden]') && d.querySelectorAll('.presentation-controls button').length===4 &&
-        !d.querySelector('.topic-note-badge[title]') &&
-        [...d.querySelectorAll('.node textarea')].every(el=>el.closest('[inert]'))""")
 
     def focused(key):
         return ui.script("return document.querySelector('.presentation .selected')?.dataset.dropKey===arguments[0]", key)
 
-    ui.press_key('\ue014')
-    assert focused('first'), 'outline order, including split left and right branches'
+    # Shift+F5 presents directly from the selected topic.
+    ui.script("window.dispatchEvent(new KeyboardEvent('keydown',{key:'F5',shiftKey:true,bubbles:true,cancelable:true}))")
+    wait_for(lambda: ui.script("return !!document.querySelector('.presentation[open]')"), 'presentation from selection')
+    assert focused('second'), 'Shift+F5 starts on selected topic'
+    ui.press_key('\ue00c')
+    wait_for(lambda: not ui.script("return !!document.querySelector('.presentation')"), 'exit Shift+F5 presentation')
+
+    ui.press_key('\ue035')  # F5
+    wait_for(lambda: ui.script("return !!document.querySelector('.presentation[open]')"), 'presentation')
+    assert ui.script("""const d=document.querySelector('.presentation'), r=d.getBoundingClientRect();
+        return d.dataset.template==='midnight' && r.width===innerWidth && r.height===innerHeight &&
+        !d.querySelector('[data-drop-key=hidden]') &&
+        !d.querySelector('.topic-note-badge[title]') &&
+        [...d.querySelectorAll('.node textarea')].every(el=>el.closest('[inert]'))""")
+
+    ui.press_key('\ue014')  # Right -> first
+    assert focused('first'), 'visual DFS starts at first right branch'
     assert ui.script("return document.activeElement.matches('.presentation .selected')"), 'keyboard focus follows the camera'
+    assert ui.script("return document.querySelector('.presentation-progress')?.textContent?.trim()") == '1 / 6'
+    assert ui.script("return document.querySelector('.presentation-breadcrumbs')?.textContent?.includes('first')")
     assert ui.script("""const d=document.querySelector('.presentation');
         return d.querySelectorAll('.presentation-topic').length===3 &&
         d.querySelector('.presentation-lines').getAttribute('d').split('M').length===4 &&
         !d.querySelector('.presentation-stage').getAnimations().length &&
         getComputedStyle(d.querySelector('[data-drop-key=second]')).opacity < .5""")
-    ui.click('.presentation [data-drop-key=detail]')
+
+    # Progressive reveal (R): reveals direct children one by one before moving to child focus.
+    ui.press_key('r')
+    assert ui.script("return document.querySelector('.presentation-topic') && document.querySelectorAll('.presentation .presentation-topic').length===1")
+    ui.press_key('\ue014')  # reveal child 1
+    assert focused('first') and ui.script("return document.querySelectorAll('.presentation .presentation-topic').length===2")
+    ui.press_key('\ue014')  # reveal child 2
+    assert focused('first') and ui.script("return document.querySelectorAll('.presentation .presentation-topic').length===3")
+    ui.press_key('\ue014')  # advance to detail
     assert focused('detail')
-    ui.click('.presentation [aria-label="Next branch"]')
-    assert focused('second') and ui.script("return document.querySelector('.presentation [aria-label=\"Next branch\"]').disabled")
-    ui.press_key('\ue012')
-    assert focused('first'), 'arrow keys still work after reaching the last branch'
-    ui.press_key('\ue00d')  # Space
+    ui.press_key('r')  # turn off progressive reveal
+
+    # Direct relation highlights and speaker note card opens via N.
+    assert ui.script("return document.querySelectorAll('.presentation .relation-layer > g.presentation-relation').length===1")
+    ui.press_key('n')
+    assert ui.script("return document.querySelector('.presentation-note')?.textContent?.includes('private note')")
+    ui.press_key('n')
+    assert not ui.script("return !!document.querySelector('.presentation-note')")
+
+    # Sibling navigation & summary bracket highlight
+    ui.press_key('\ue015')  # Down -> another
+    assert focused('another')
+    ui.press_key('\ue014')  # Right -> summary
+    assert focused('summary')
+    assert ui.script("return !!document.querySelector('.presentation .summary-bracket.presentation-highlight')")
+    ui.press_key('\ue014')  # Right -> second
     assert focused('second')
+    ui.press_key('\ue00d')  # Space -> extra
+    assert focused('extra') and ui.script("return document.querySelector('.presentation [aria-label=\"Next step\"]').disabled")
+    ui.press_key('\ue012')  # Left -> second
+    assert focused('second'), 'arrow keys still work after reaching the last topic'
+
+    # Quick-jump outline search (O), shortcuts overlay (?), laser (L), blank screen (B), fullscreen (F), manual zoom (+/- / 0)
+    ui.press_key('o')
+    wait_for(lambda: ui.script("return !!document.querySelector('.presentation-outline input')"), 'outline drawer')
+    ui.keys('.presentation-outline input', 'private\ue007')
+    assert focused('detail') and not ui.script("return !!document.querySelector('.presentation-outline')")
+    ui.press_key('?')
+    assert ui.script("return !!document.querySelector('.presentation-help')")
+    ui.press_key('\ue00c')  # Esc closes help without exiting presentation
+    assert ui.script("return !!document.querySelector('.presentation[open]') && !document.querySelector('.presentation-help')")
+    ui.press_key('l')
+    assert ui.script("return !!document.querySelector('.presentation.laser-active .presentation-laser')")
+    ui.press_key('l')
+    ui.press_key('b')
+    assert ui.script("return !!document.querySelector('.presentation-curtain.black')")
+    ui.press_key('\ue00c')  # Esc dismisses curtain without exiting presentation
+    assert ui.script("return !!document.querySelector('.presentation[open]') && !document.querySelector('.presentation-curtain')")
+    ui.press_key('f')
+    wait_for(lambda: ui.script("return __miniTest.fullscreen === true"), 'fullscreen enabled')
+    before_zoom = ui.script("return document.querySelector('.presentation-stage').style.transform")
+    ui.press_key('=')
+    assert ui.script("return document.querySelector('.presentation-stage').style.transform") != before_zoom
+    assert not ui.script("return document.querySelector('.presentation [aria-label=\"Reset view\"]').disabled")
+    ui.press_key('0')
+    assert ui.script("return document.querySelector('.presentation [aria-label=\"Reset view\"]').disabled")
+
     ui.press_key('\ue017')  # Delete
-    ui.script("""for(const key of ['s','z','t','f','+']) document.activeElement.dispatchEvent(
+    ui.script("""for(const key of ['s','z','t','f']) document.activeElement.dispatchEvent(
         new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true}));
         const data=new DataTransfer(); data.setData('text/plain','# pasted');
         document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true}))""")
@@ -64,12 +124,13 @@ def presentation(ui):
     ui.script("document.elementFromPoint(10,10).click()")
     assert not ui.script("return !!document.querySelector('.presentation.focused')")
     ui.press_key('\ue00c')
+    wait_for(lambda: ui.script("return __miniTest.fullscreen === false"), 'fullscreen restored on exit')
     assert not ui.script("return !!document.querySelector('.presentation,.find-bar,.tab-dirty,.topic-inspector')")
     assert ui.script(editor) == before
     assert ui.script("return document.querySelector('[aria-label=Undo]').disabled && document.querySelectorAll('.tab').length===1")
     ui.motion('no-preference')
     ui.click('.present-trigger')
-    ui.click('.presentation [aria-label="Next branch"]')
+    ui.click('.presentation [aria-label="Next step"]')
     assert focused('first')
     assert ui.script("return document.querySelector('.presentation-stage').getAnimations().length===1")
     ui.click('.presentation [aria-label="Exit presentation"]')
