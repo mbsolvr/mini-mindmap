@@ -31,7 +31,7 @@ Default to the supplied evidence for summaries. For open topics, supply helpful 
 
 ## Work with the file
 
-Use [document operations](references/document-operations.md) for commands, examples and plan fields. Run `node <skill-directory>/scripts/minimap.mjs` with paths in the user's workspace. Node.js 22.18+ suffices for the packaged skill. It uses saved files and has no access to the live canvas.
+Use [document operations](references/document-operations.md) for commands, examples and plan fields. Run `node <skill-directory>/scripts/minimap.mjs` with paths in the user's workspace. The skill directory is self-contained and needs only Node.js 20+. It uses saved files and has no access to the live canvas.
 
 1. For new material, write a UTF-8 Markdown outline per tab. Use a JSON plan with Markdown content for named tabs, media, relations or summaries. For revisions, inspect and patch the native file using its revision and topic keys.
 2. Keep temporary plans and assets separate from deliverables. Only pass authorized local images explicitly. Write to a fresh path and leave the source intact.

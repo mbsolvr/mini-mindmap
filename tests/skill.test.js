@@ -1,46 +1,57 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
-import { readArchive } from "../src/archive.ts";
-import { parseDocument } from "../src/model.ts";
+import { createArchive, readArchive } from "../src/archive.ts";
+import { parseDocument, serializeWorkspace, workspaceFromDocument } from "../src/model.ts";
+import { checkStandaloneSkill, SKILL_DIR } from "../scripts/build-skill.mjs";
 
-const script = fileURLToPath(new URL("../skills/mini-mindmap/scripts/minimap.mjs", import.meta.url));
+const sourceScript = fileURLToPath(new URL("../scripts/skill/minimap.mjs", import.meta.url));
+const buildScript = fileURLToPath(new URL("../scripts/build-skill.mjs", import.meta.url));
 const fixture = name => readFileSync(new URL("./fixtures/reference." + name, import.meta.url));
 
-function session(t, bundled = false) {
+function session(t, helperPath = sourceScript) {
   const cwd = mkdtempSync(join(tmpdir(), "mini mindmap "));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const file = name => join(cwd, name);
-  const helper = bundled ? file("minimap.mjs") : script;
-  function run(...args) {
-    const result = spawnSync(process.execPath, [helper, ...args], { cwd, encoding: "utf8" });
+  function exec(...args) {
+    const result = spawnSync(process.execPath, [helperPath, ...args], { cwd, encoding: "utf8" });
     if (result.error) throw result.error;
+    return result;
+  }
+  function run(...args) {
+    const result = exec(...args);
     if (result.status !== 0) throw new Error(result.stderr);
     return JSON.parse(result.stdout);
   }
   function plan(operations, revision) {
-    writeFileSync(file("plan.json"), JSON.stringify({ revision, operations }));
+    writeFileSync(file("plan.json"), JSON.stringify(revision ? { revision, operations } : { operations }));
     return "plan.json";
   }
-  return { cwd, file, helper, run, plan };
+  return { cwd, file, exec, run, plan };
 }
 
-test("packaged skill creates and revises an outline outside the source tree", async t => {
-  const { cwd, file, helper, run, plan } = session(t, true);
-  const build = fileURLToPath(new URL("../scripts/build-skill.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [build], { cwd, encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  const zip = await JSZip.loadAsync(readFileSync(file("build/mini-mindmap-skill.zip")));
-  const folder = zip.folder("mini-mindmap");
-  const skill = await folder.file("SKILL.md").async("string");
-  for (const [, path] of skill.matchAll(/\]\((references\/[^)]+)\)/g))
-    assert.ok(folder.file(path), path);
-  writeFileSync(helper, await folder.file("scripts/minimap.mjs").async("nodebuffer"));
+test("checked-in skills/mini-mindmap folder is up to date and runs standalone when copied outside the repo", async t => {
+  assert.deepEqual(await checkStandaloneSkill(), []);
+  const checkRun = spawnSync(process.execPath, [buildScript, "--check"], { encoding: "utf8" });
+  assert.equal(checkRun.status, 0, checkRun.stderr);
+
+  const installRoot = mkdtempSync(join(tmpdir(), "agent-skill-install-"));
+  t.after(() => rmSync(installRoot, { recursive: true, force: true }));
+  const installedSkill = join(installRoot, "mini-mindmap");
+  cpSync(SKILL_DIR, installedSkill, { recursive: true });
+  const installedHelper = join(installedSkill, "scripts", "minimap.mjs");
+
+  const { file, exec, run, plan } = session(t, installedHelper);
+  for (const flag of ["--help", "-h", "help"]) {
+    const help = exec(flag);
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /node minimap\.mjs create/);
+  }
   writeFileSync(file("lesson.md"), "# 观察\n- 按需导入\n  > 离线运行\n- 重复");
   const { revision } = run("create", "lesson.md", "-o", "one.minimap");
   const view = run("read", "one.minimap", "--tab", "1");
@@ -56,31 +67,79 @@ test("packaged skill creates and revises an outline outside the source tree", as
   assert.equal(tabs[0].tree.children[0].notes, "离线运行");
 });
 
-test("skill creates independent tabs, reads branches and exports attached media", async t => {
+test("packaged ZIP archive includes all guides, licenses and runs outside the source tree", async t => {
+  const tmp = mkdtempSync(join(tmpdir(), "skill-zip-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const zipPath = join(tmp, "mini-mindmap-skill.zip");
+  const result = spawnSync(process.execPath, [buildScript, "--output", zipPath], { cwd: tmp, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const zip = await JSZip.loadAsync(readFileSync(zipPath));
+  const folder = zip.folder("mini-mindmap");
+  const skill = await folder.file("SKILL.md").async("string");
+  for (const [, path] of skill.matchAll(/\]\((references\/[^)]+)\)/g))
+    assert.ok(folder.file(path), path);
+  assert.ok(folder.file("LICENSE"));
+  assert.ok(folder.file("licenses/jszip/LICENSE.markdown"));
+  const extracted = join(tmp, "minimap.mjs");
+  writeFileSync(extracted, await folder.file("scripts/minimap.mjs").async("nodebuffer"));
+  const { file, run } = session(t, extracted);
+  writeFileSync(file("quick.md"), "# Quick\n- Item A");
+  const created = run("create", "quick.md", "-o", "quick.minimap");
+  assert.equal(run("validate", "quick.minimap").revision, created.revision);
+});
+
+test("skill creates independent tabs, reads branches, reports accurate counts and exports attached media", async t => {
   const { file, run, plan } = session(t);
   const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64");
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
   writeFileSync(file("unit.gif"), gif);
+  writeFileSync(file("extra.png"), png);
   const from = { text: "Stretch" }, to = { text: "Flip" };
   const input = plan([
     { op: "add_tab", title: "01 · Intuition", content: "# Area\n- Stretch\n  > Watch the grid\n- Flip" },
-    { op: "add_tab", content: "# Questions\n- Flip", layout: "logic" },
+    { op: "add_tab", content: "# Questions\n- Flip", layout: "logic", template: "slate" },
     { op: "relate", tab: 1, from, to, label: "compare" },
     { op: "summarize", tab: 1, topics: [from, to], text: "Changes" },
     { op: "image", tab: 1, target: from, file: "unit.gif", caption: "One cell" },
+    { op: "image", tab: 2, target: { text: "Questions" }, file: "extra.png" },
   ]);
   const out = "guide.minimap";
   assert.throws(() => run("create", input, "-o", out), /--image/);
+  assert.throws(() => run("create", input, "-o", out, "--image", "unit.gif"), /extra\.png/);
+  // Unused --image attachment is rejected cleanly.
+  writeFileSync(file("simple.md"), "# Simple\n- One");
+  assert.throws(() => run("create", "simple.md", "-o", out, "--image", "unit.gif"), /Unused --image/);
   assert.ok(!existsSync(file(out)));
-  const result = run("create", input, "-o", out, "--image", "unit.gif");
+
+  const result = run("create", input, "-o", out, "--image", "unit.gif", "--image", "extra.png");
   assert.equal(result.tabs, 2);
   assert.equal(run("validate", out).revision, result.revision);
+  const inspected = run("inspect", out);
+  assert.deepEqual(inspected.tabs[0], {
+    tab: 1,
+    title: "01 · Intuition",
+    root: inspected.tabs[0].root,
+    layout: "mindmap",
+    branches: 2,
+    summaries: 1,
+    relations: 1,
+  });
+  assert.equal(inspected.tabs[1].layout, "logic");
+
   const doc = parseDocument(await readArchive(readFileSync(file(out), "base64")));
   const { tree } = doc.tabs[0];
   const [a, b, group] = tree.children;
   assert.equal(doc.tabs[1].tree.layout, "logic");
+  assert.equal(doc.tabs[1].tree.template, "slate");
+  assert.equal(doc.tabs[1].tree.image.caption, undefined);
   assert.deepEqual(tree.summaries, [{ key: group.key, topics: [a.key, b.key] }]);
   assert.equal(tree.relations[0].label, "compare");
-  assert.deepEqual(run("search", out, "GRID"), [{ tab: 1, key: a.key, text: "Stretch" }]);
+  assert.deepEqual(run("search", out, "GRID"), [
+    { tab: 1, key: a.key, text: "Stretch", matchedIn: ["notes"] },
+  ]);
   const view = run("read", out, "--tab", "1", "--depth", "1");
   assert.deepEqual(view.tree.children[0].image, { type: "image/gif", caption: "One cell" });
   assert.equal(view.tree.children[0].childCount, 0);
@@ -88,6 +147,92 @@ test("skill creates independent tabs, reads branches and exports attached media"
   assert.deepEqual(readFileSync(file("copy.gif")), gif);
   run("export", out, "--tab", "1", "-o", "copy.md");
   assert.match(readFileSync(file("copy.md"), "utf8"), /Watch the grid/);
+
+  // Case-insensitive data:image/PNG export works cleanly.
+  const upperDoc = structuredClone(doc);
+  upperDoc.tabs[1].tree.image.src = upperDoc.tabs[1].tree.image.src.replace("data:image/png;", "data:image/PNG;");
+  const upperArchive = Buffer.from(await createArchive(serializeWorkspace(upperDoc)), "base64");
+  writeFileSync(file("upper.minimap"), upperArchive);
+  run("export", "upper.minimap", "--tab", "2", "--topic", upperDoc.tabs[1].tree.key, "-o", "upper.png");
+  assert.deepEqual(readFileSync(file("upper.png")), png);
+});
+
+test("skill supports tab management, balancing, unrelate, collapsed, side, and field clearing", async t => {
+  const { file, run, plan } = session(t);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  writeFileSync(file("pic.png"), png);
+  const init = plan([
+    {
+      op: "add_tab",
+      title: "Overview",
+      balance: true,
+      content: "# System\n- Input\n- Parse\n- Store\n- Render",
+    },
+    {
+      op: "add_tab",
+      title: "Temp",
+      content: "# Scratch\n- Note",
+    },
+    { op: "relate", tab: 1, from: { text: "Input" }, to: { text: "Render" }, label: "flow" },
+    { op: "image", tab: 1, target: { text: "Input" }, file: "pic.png" },
+    {
+      op: "set",
+      tab: 1,
+      target: { text: "Parse" },
+      url: "https://example.com/parse",
+      linkLabel: "Spec",
+      labels: ["Core\nPath", "Core Path", "V1"],
+      collapsed: true,
+    },
+  ]);
+  const created = run("create", init, "-o", "base.minimap", "--image", "pic.png");
+  const baseDoc = parseDocument(await readArchive(readFileSync(file("base.minimap"), "base64")));
+  assert.deepEqual(
+    baseDoc.tabs[0].tree.children.map(child => child.side),
+    ["right", "right", "left", "left"],
+  );
+  const [inputNode, parseNode, storeNode, renderNode] = baseDoc.tabs[0].tree.children;
+  assert.deepEqual(parseNode.labels, ["Core Path", "V1"]);
+  assert.deepEqual(parseNode.link, { url: "https://example.com/parse", label: "Spec" });
+  assert.equal(parseNode.collapsed, true);
+  assert.ok(inputNode.image);
+
+  const patch = plan([
+    { op: "set_tab", tab: 1, title: "00 · System", layout: "logic", template: "midnight", active: true },
+    { op: "remove_tab", tab: 2 },
+    { op: "unrelate", tab: 1, from: renderNode.key, to: inputNode.key },
+    { op: "set", tab: 1, target: inputNode.key, image: null, side: "left" },
+    { op: "set", tab: 1, target: parseNode.key, notes: "   ", url: "", collapsed: false },
+    { op: "set", tab: 1, target: storeNode.key, url: "https://example.com/store", linkLabel: "Docs" },
+  ], created.revision);
+  run("update", "base.minimap", patch, "-o", "revised.minimap");
+  const revised = workspaceFromDocument(parseDocument(await readArchive(readFileSync(file("revised.minimap"), "base64"))));
+  assert.equal(revised.tabs.length, 1);
+  assert.equal(revised.active, 0);
+  assert.equal(revised.tabs[0].tree.tabTitle, "00 · System");
+  assert.equal(revised.tabs[0].tree.layout, "logic");
+  assert.equal(revised.tabs[0].tree.template, "midnight");
+  assert.equal(revised.tabs[0].tree.relations, undefined);
+  assert.equal(revised.tabs[0].tree.children[0].image, undefined);
+  assert.equal(revised.tabs[0].tree.children[0].side, "left");
+  assert.equal(revised.tabs[0].tree.children[1].notes, undefined);
+  assert.equal(revised.tabs[0].tree.children[1].link, undefined);
+  assert.equal(revised.tabs[0].tree.children[1].collapsed, undefined);
+  assert.deepEqual(revised.tabs[0].tree.children[2].link, { url: "https://example.com/store", label: "Docs" });
+
+  // Cannot remove the last remaining tab or unrelate a missing connection.
+  const rev2 = run("inspect", "revised.minimap").revision;
+  assert.throws(
+    () => run("update", "revised.minimap", plan([{ op: "remove_tab", tab: 1 }], rev2), "-o", "fail1.minimap"),
+    /last tab/,
+  );
+  assert.throws(
+    () => run("update", "revised.minimap", plan([{ op: "unrelate", tab: 1, from: inputNode.key, to: renderNode.key }], rev2), "-o", "fail2.minimap"),
+    /Relation not found/,
+  );
 });
 
 test("skill updates the frozen v4 workspace in a new file and preserves unrelated data", async t => {
@@ -124,6 +269,8 @@ test("skill rejects ambiguous titles, malformed patches, unreadable files and ov
   assert.throws(() => create({ op: "remove", tab: 1, target: { text: "Same" } }), /Expected one/);
   assert.throws(() => create({ op: "set", tab: 1, target: { text: "Root" }, key: "replace" }), /Unexpected/);
   assert.throws(() => create({ op: "set", tab: 1, target: { text: "Root" }, url: "file:///data" }), /HTTP/);
+  assert.throws(() => create({ op: "set", tab: 1, target: { text: "Root" }, linkLabel: "Orphan" }), /link URL/);
+  assert.throws(() => create({ op: "set", tab: 1, target: { text: "Root" }, side: "left" }), /main branches/);
   writeFileSync(file("huge.md"), "# Root\n" + "- Child\n".repeat(5000));
   assert.throws(() => run("create", "huge.md", "-o", output), /5000/);
   assert.throws(() => run("validate", "huge.md"), /unsupported/);
