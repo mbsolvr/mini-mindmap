@@ -53,7 +53,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             desktop::export_file,
             desktop::copy_png,
-            desktop::copy_text,
             desktop::read_text,
             desktop::open_link,
             commands::open_copy,

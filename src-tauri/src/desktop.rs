@@ -44,17 +44,6 @@ pub(crate) async fn copy_png(app: tauri::AppHandle, data: String) -> Result<(), 
     .map_err(|error| error.to_string())?
 }
 
-#[tauri::command]
-pub(crate) async fn copy_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        app.clipboard()
-            .write_text(text)
-            .map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
 const MAX_CLIPBOARD_TEXT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, serde::Serialize)]

@@ -24,7 +24,6 @@ interface TauriCommands {
   clear_recovery(): void;
   export_file(args: { format: "minimap" | "xmind" | "md" | "svg" | "png"; data: string }): boolean;
   copy_png(args: { data: string }): void;
-  copy_text(args: { text: string }): void;
   read_text(): string;
   open_link(args: { url: string }): void;
 }

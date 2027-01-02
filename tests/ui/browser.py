@@ -38,7 +38,6 @@ BRIDGE = """(() => {
       if (command === 'accept_open') { const path = state.pendingPath; state.pendingPath = null; return path || '/tmp/mini-mindmap-test.minimap'; }
       if (command === 'export_file') { state.exports.push(args); return true; }
       if (command === 'copy_png') { state.clipboard = args.data; return; }
-      if (command === 'copy_text') { state.clipboardText = args.text; return; }
       if (command === 'read_text') return state.pendingText ?? state.clipboardText ?? '';
       if (command === 'open_link' || command === 'clear_target') return null;
       if (command === 'read_recovery') return sessionStorage.getItem('recovery');

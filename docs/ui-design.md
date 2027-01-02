@@ -17,6 +17,7 @@ below. Keep the import order in `src/style.css`. Theme palettes belong in
 | --- | --- |
 | Toolbar and Find | 40 px minimum container height, 4 px padding, 2 px gap |
 | Toolbar button | `--control-size` 30 px high and at least as wide, `--control-radius` 8 px |
+| Bottom tabs | Use 6 px corners to match the adjacent controls. Keep the 2 px accent along the top of the active tab. |
 | Icons | `--control-icon` 16 px on controls and headings, 14 px in menu rows |
 | Text | `--control-font` follows the system font adjustment with a 12 px floor. Content uses its own font setting. |
 | Panels | `--panel-radius` 12 px, `--panel-gap` 8 px below the trigger row. File rows use 8 px vertical and 10 px horizontal padding. |
@@ -32,6 +33,7 @@ content and state. Use `--island-shadow` for the floating toolbar and Find.
 - Keep a visible 2 px focus ring. Use native disabled buttons, `aria-expanded`
   for toggles and `aria-pressed` for active choices. Keep disabled items out of keyboard navigation.
 - Show one workspace panel at a time. A submenu previews on hover, closes when the pointer moves to another row, and accepts Right to enter. Left or Escape returns to its trigger. Closing the main panel returns focus to the topic when available.
+- **File → Import** lists Mini Mindmap and XMind files, followed by **Paste outline as tab** with its `Ctrl+Shift+V` shortcut.
 - Commit drafts before changing context. An invalid link keeps its editor open. Preserve IME composition and text field undo.
 - Keep controls usable when translated labels grow. The toolbar measures available width, wraps at 880 px and hides the Save text at 720 px. Keep the accessible name and icon.
 - Respect reduced motion for canvas animation. Check positions in SVG and PDF after changing topic geometry.

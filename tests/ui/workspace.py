@@ -17,8 +17,9 @@ def check_controls(ui):
         save.height === find.height && save.borderRadius === find.borderRadius &&
         save.borderTopWidth === '0px' && save.backgroundColor === find.backgroundColor &&
         style('.quick-save .menu-icon').width === '16px' &&
+        style('.bottom-bar .tab.active').borderRadius === '6px' &&
         style('.workspace-actions').borderRadius === '12px';
-    """), 'toolbar geometry must be independent of theme and language'
+    """), 'toolbar and tab geometry must be independent of theme and language'
 
 
 def settings(ui):

@@ -8,7 +8,6 @@ import {
   parseMarkdownOutline,
   parseOutlinePaste,
 } from "../src/markdownImport.ts";
-import { aiMindmapPrompt } from "../src/aiPrompt.ts";
 import { parseDocument } from "../src/document.ts";
 
 test("round-trips exported Markdown with labels, multi-line notes, links and styles", () => {
@@ -259,17 +258,6 @@ test("wraps multi-root outlines cleanly and detects blank maps", () => {
     isBlankMap({ tree: { key: "r", text: "自定义标题", children: [] } }),
     false,
   );
-});
-
-test("provides localized universal AI prompts covering headings, bullets, notes, tags and links", () => {
-  for (const lang of ["en", "zh", "ja", "ko"]) {
-    const prompt = aiMindmapPrompt(lang);
-    assert.ok(prompt.length > 80);
-    assert.match(prompt, /#/);
-    assert.match(prompt, />/);
-    assert.match(prompt, /`/);
-    assert.match(prompt, /https:\/\//);
-  }
 });
 
 test("preserves mid-sentence inline code, skips invalid links before valid ones, and caps oversized pastes", () => {

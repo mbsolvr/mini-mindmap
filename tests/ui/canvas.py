@@ -4,6 +4,15 @@ import json
 from .browser import request, topic, wait_for
 
 
+def load_presentation_map(ui, fixture):
+    # The outgoing workspace can still clear its recovery draft before refresh.
+    ui.script("""localStorage.setItem('mini-mindmap-language','en');
+        const fixture=arguments[0];
+        window.addEventListener('pagehide', () => sessionStorage.setItem('recovery',fixture), {once:true})""", json.dumps(fixture))
+    request(ui.api + '/refresh', {})
+    ui.click('.close-tab-actions .confirm-action')
+
+
 def presentation(ui):
     fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map',
                'tree': topic('root', layout='mindmap', template='midnight', notes='Introduction',
@@ -13,9 +22,7 @@ def presentation(ui):
                    summaries=[{'key': 'summary', 'topics': ['detail', 'another']}],
                    relations=[{'relKey': 'rel1', 'from': 'detail', 'to': 'second', 'label': 'link'}]),
                'floatingTopics': [{'tree': topic('extra'), 'x': -90, 'y': -110}]}
-    ui.script("localStorage.setItem('mini-mindmap-language','en'); sessionStorage.setItem('recovery',arguments[0])", json.dumps(fixture))
-    request(ui.api + '/refresh', {})
-    ui.click('.close-tab-actions .confirm-action')
+    load_presentation_map(ui, fixture)
     wait_for(lambda: 'detail' in ui.values(), 'presentation map')
     ui.motion('reduce')
     ui.click('.quick-save')
@@ -236,9 +243,7 @@ def presentation_laser(ui):
 def presentation_wide_map(ui):
     branch = topic('wide', children=[topic(f'item-{i}') for i in range(150)])
     fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': topic('root', children=[branch])}
-    ui.script("sessionStorage.setItem('recovery', arguments[0])", json.dumps(fixture))
-    request(ui.api + '/refresh', {})
-    ui.click('.confirm-action')
+    load_presentation_map(ui, fixture)
     wait_for(lambda: 'item-149' in ui.values(), 'wide map')
     ui.motion('reduce')
     ui.press_key('\ue035')
@@ -314,12 +319,12 @@ def editing(ui):
     assert not ui.script("return !!document.querySelector('.top-chrome [aria-label=Export]')")
     ui.hover('.import-trigger')
     wait_for(lambda: ui.script("return !!document.querySelector('.import-panel')"), 'hover opens import')
-    ui.hover('.import-panel [aria-label="Copy AI prompt"]', duration=220, pause=300)
+    ui.hover('.import-panel [aria-label="Paste outline as tab"]', duration=220, pause=300)
     assert ui.script("return !!document.querySelector('.import-panel')"), 'diagonal movement into submenu keeps it open'
     ui.hover('.file-actions [aria-label="Save As…"]')
     wait_for(lambda: ui.script("return !!document.querySelector('.import-trigger[aria-expanded=false]') && !document.querySelector('.file-submenu')"), 'hovering Save As closes only the submenu')
     ui.click('.file-actions [aria-label=Import]')
-    assert ui.script("return [...document.querySelectorAll('.import-panel button')].map(b=>b.getAttribute('aria-label'))") == ['Import as tabs…', 'Import XMind…', 'Paste outline as tab', 'Copy AI prompt']
+    assert ui.script("return [...document.querySelectorAll('.import-panel button')].map(b=>b.getAttribute('aria-label'))") == ['Import as tabs…', 'Import XMind…', 'Paste outline as tab']
     ui.press_key('\ue012')  # left
     assert ui.script("return document.activeElement.matches('[aria-label=Import][aria-expanded=false]')")
     ui.press_key('\ue015')  # down

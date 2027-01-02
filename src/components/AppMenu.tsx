@@ -79,8 +79,6 @@ Object.assign(icons, {
   "Add summary": "M4 4h4v16H4 M8 12h5 M13 8h7v8h-7z",
   "Copy PNG to clipboard":
     "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M8 17l3-3 2 2 2-2 2 3",
-  "Copy AI prompt":
-    "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M9 11h6 M9 15h4",
   "Paste outline as tab":
     "M8 5h8 M9 3h6v4H9z M7 5H5v16h14V5h-2 M9 12h6 M12 9v6",
   "View outline": "M4 6h2 M9 6h11 M4 12h2 M9 12h11 M4 18h2 M9 18h11",

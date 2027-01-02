@@ -165,7 +165,7 @@ test("file menu routes each command once and keeps workspace exports separate", 
   const actions = Object.fromEntries(ids.map(id => [id, () => id]));
   const run = group => fileItems(group, actions).map(([, invoke]) => invoke());
   assert.deepEqual(run("workspace"), ["newWorkspace", "open", "save", "saveAs"]);
-  assert.deepEqual(run("import"), ["importMaps", "importXmind", "pasteOutline", "copyPrompt"]);
+  assert.deepEqual(run("import"), ["importMaps", "importXmind", "pasteOutline"]);
   assert.deepEqual(run("currentTab"), ["png", "svg", "pdf", "markdown", "exportTab"]);
   assert.deepEqual(run("allTabs"), ["exportXmind"]);
 });
