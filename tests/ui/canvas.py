@@ -4,6 +4,15 @@ import json
 from .browser import request, topic, wait_for
 
 
+def load_presentation_map(ui, fixture):
+    # The outgoing workspace can still clear its recovery draft before refresh.
+    ui.script("""localStorage.setItem('mini-mindmap-language','en');
+        const fixture=arguments[0];
+        window.addEventListener('pagehide', () => sessionStorage.setItem('recovery',fixture), {once:true})""", json.dumps(fixture))
+    request(ui.api + '/refresh', {})
+    ui.click('.close-tab-actions .confirm-action')
+
+
 def presentation(ui):
     fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map',
                'tree': topic('root', layout='mindmap', template='midnight', notes='Introduction',
@@ -13,9 +22,7 @@ def presentation(ui):
                    summaries=[{'key': 'summary', 'topics': ['detail', 'another']}],
                    relations=[{'relKey': 'rel1', 'from': 'detail', 'to': 'second', 'label': 'link'}]),
                'floatingTopics': [{'tree': topic('extra'), 'x': -90, 'y': -110}]}
-    ui.script("localStorage.setItem('mini-mindmap-language','en'); sessionStorage.setItem('recovery',arguments[0])", json.dumps(fixture))
-    request(ui.api + '/refresh', {})
-    ui.click('.close-tab-actions .confirm-action')
+    load_presentation_map(ui, fixture)
     wait_for(lambda: 'detail' in ui.values(), 'presentation map')
     ui.motion('reduce')
     ui.click('.quick-save')
@@ -236,9 +243,7 @@ def presentation_laser(ui):
 def presentation_wide_map(ui):
     branch = topic('wide', children=[topic(f'item-{i}') for i in range(150)])
     fixture = {'format': 'mini-mindmap', 'version': 4, 'type': 'map', 'tree': topic('root', children=[branch])}
-    ui.script("sessionStorage.setItem('recovery', arguments[0])", json.dumps(fixture))
-    request(ui.api + '/refresh', {})
-    ui.click('.confirm-action')
+    load_presentation_map(ui, fixture)
     wait_for(lambda: 'item-149' in ui.values(), 'wide map')
     ui.motion('reduce')
     ui.press_key('\ue035')
