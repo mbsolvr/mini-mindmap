@@ -145,13 +145,22 @@ function changeMap(map, op, image) {
       return { ...map, tree };
     }
     case "unrelate": {
-      fields(op, ["op", "tab", "from", "to"]);
-      const from = key(op.from);
-      const to = key(op.to);
       const existing = map.tree.relations || [];
-      const remaining = existing.filter(item =>
-        !((item.from === from && item.to === to) || (item.from === to && item.to === from)),
-      );
+      let remaining;
+      if ("relKey" in op) {
+        fields(op, ["op", "tab", "relKey"]);
+        const id = text(op.relKey);
+        remaining = existing.filter(item => item.relKey !== id);
+      } else {
+        fields(op, ["op", "tab", "from", "to"]);
+        const from = key(op.from);
+        const to = key(op.to);
+        remaining = existing.filter(item =>
+          !((item.from === from && item.to === to) || (item.from === to && item.to === from)),
+        );
+        if (existing.length - remaining.length > 1)
+          throw new Error("Ambiguous relation endpoints. Specify relKey instead.");
+      }
       if (remaining.length === existing.length) throw new Error("Relation not found");
       return {
         ...map,

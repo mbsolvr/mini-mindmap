@@ -235,6 +235,25 @@ test("skill supports tab management, balancing, unrelate, collapsed, side, and f
   );
 });
 
+test("unrelate requires a relation key for ambiguous endpoints and removes only that edge", async t => {
+  const { file, run, plan } = session(t);
+  const workspace = JSON.parse(fixture("json"));
+  const relations = workspace.tabs[0].tree.relations;
+  const { from, to } = relations[0];
+  relations.push({ relKey: "reply", from: to, to: from, label: "Response" });
+  writeFileSync(file("pair.minimap"), await createArchive(serializeWorkspace(workspace)), "base64");
+  const { revision } = run("inspect", "pair.minimap");
+  const remove = selector => run("update", "pair.minimap",
+    plan([{ op: "unrelate", tab: 1, ...selector }], revision), "-o", "result.minimap");
+  assert.throws(() => remove({ from, to }), /ambiguous.*relKey/i);
+  assert.throws(() => remove({ relKey: "missing" }), /Relation not found/);
+  assert.throws(() => remove({ relKey: "reply", from, to }), /Unexpected field/);
+  assert.ok(!existsSync(file("result.minimap")));
+  remove({ relKey: "reply" });
+  const result = parseDocument(await readArchive(readFileSync(file("result.minimap"), "base64")));
+  assert.deepEqual(result, JSON.parse(fixture("json")));
+});
+
 test("skill updates the frozen v4 workspace in a new file and preserves unrelated data", async t => {
   const { file, run, plan } = session(t);
   const source = "before.minimap", output = "after.minimap";

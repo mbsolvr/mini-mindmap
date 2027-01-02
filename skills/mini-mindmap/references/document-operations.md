@@ -88,7 +88,7 @@ Operations run in order. For existing topics use a key string. For newly created
 | `set` | `tab`, `target` and any of `text`, `notes` (empty/whitespace clears), `labels` (normalized, deduplicated array; `[]` clears), `url` (HTTP/S; `""` clears), `linkLabel` (sets or clears the link label), `collapsed` (boolean), `image: null` (removes image), or `side` (`left` / `right` on main branches without summary conflict). |
 | `image` | `tab`, `target`, `file`, optional `caption`. Attaches or replaces one explicitly supplied image. |
 | `relate` | `tab`, `from`, `to`, optional `label`. Use different topics without an existing relation. |
-| `unrelate` | `tab`, `from`, `to`. Removes an existing relation between the two topics. |
+| `unrelate` | `tab` and either `relKey` from the tab's `tree.relations` or a unique pair of endpoints (`from`, `to`, in either order). If several relations connect those topics, read the tab and select one by `relKey`. |
 | `summarize` | `tab`, `topics`, `text`. Choose at least two non-overlapping members in a complete range on the same side. |
 | `remove` | `tab`, `target`. Removes the subtree and affected links and cleans up summaries. Only use for requested removals. The root is protected. |
 
