@@ -296,6 +296,9 @@ function applyCameraTransform(
   }
 }
 
+// A new presentation must wait for the last one's window restoration.
+let fullscreenQueue = Promise.resolve();
+
 async function queryFullscreen(): Promise<boolean> {
   const win = window.__TAURI__?.window?.getCurrentWindow?.();
   if (win?.isFullscreen) {
@@ -308,10 +311,7 @@ async function queryFullscreen(): Promise<boolean> {
   return !!document.fullscreenElement;
 }
 
-async function applyFullscreen(
-  dialog: HTMLDialogElement | null,
-  enabled: boolean,
-): Promise<boolean> {
+async function applyFullscreen(enabled: boolean): Promise<boolean> {
   const win = window.__TAURI__?.window?.getCurrentWindow?.();
   if (win?.setFullscreen) {
     try {
@@ -323,8 +323,8 @@ async function applyFullscreen(
   }
   if (!document.fullscreenEnabled) return false;
   try {
-    if (enabled && dialog && !document.fullscreenElement) {
-      await dialog.requestFullscreen();
+    if (enabled && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
     } else if (!enabled && document.fullscreenElement) {
       await document.exitFullscreen();
     }
@@ -398,8 +398,7 @@ export default function Presentation({
     moved: boolean;
   } | null>(null);
   const suppressClickRef = useRef(false);
-  const initialFullscreenRef = useRef(false);
-  const fullscreenRef = useRef(false);
+  const requestToggle = useRef<() => void>(() => {});
 
   const t = useT();
   const model = useMemo(
@@ -460,25 +459,34 @@ export default function Presentation({
     root.showModal();
     wake();
     let active = true;
-    void queryFullscreen().then((value) => {
+    let initial = false;
+    let current = false;
+    function syncFullscreen(value: boolean) {
+      current = value;
+      if (active) setFullscreen(value);
+    }
+    fullscreenQueue = fullscreenQueue.then(async () => {
       if (!active) return;
-      initialFullscreenRef.current = value;
-      fullscreenRef.current = value;
-      setFullscreen(value);
+      initial = await queryFullscreen();
+      syncFullscreen(initial);
     });
+    requestToggle.current = () => {
+      fullscreenQueue = fullscreenQueue.then(async () => {
+        if (active) syncFullscreen(await applyFullscreen(!current));
+      });
+      wake();
+    };
     function onFullscreenChange() {
-      const value = !!document.fullscreenElement;
-      fullscreenRef.current = value;
-      setFullscreen(value);
+      syncFullscreen(!!document.fullscreenElement);
     }
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => {
       active = false;
       document.removeEventListener("fullscreenchange", onFullscreenChange);
       clearTimeout(timer.current);
-      if (!initialFullscreenRef.current && fullscreenRef.current) {
-        void applyFullscreen(root, false);
-      }
+      fullscreenQueue = fullscreenQueue.then(async () => {
+        if (initial !== current) await applyFullscreen(initial);
+      });
       root.close();
       map.remove();
     };
@@ -631,15 +639,6 @@ export default function Presentation({
     cameraRef.current = next;
     applyCameraTransform(view, next, false);
     setManualView(true);
-    wake();
-  }
-
-  function toggleFullscreen() {
-    const next = !fullscreenRef.current;
-    void applyFullscreen(dialog.current, next).then((actual) => {
-      fullscreenRef.current = actual;
-      setFullscreen(actual);
-    });
     wake();
   }
 
@@ -998,7 +997,7 @@ export default function Presentation({
           setCurtain("white");
           wake();
         } else if (lower === "f" || event.key === "F11") {
-          toggleFullscreen();
+          if (!event.repeat) requestToggle.current();
         } else return;
         event.preventDefault();
       }}
@@ -1333,7 +1332,7 @@ export default function Presentation({
           name="Fullscreen"
           shortcut="F"
           aria-pressed={fullscreen}
-          onClick={toggleFullscreen}
+          onClick={() => requestToggle.current()}
         />
         <ToolButton
           name="Keyboard shortcuts"

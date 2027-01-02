@@ -125,6 +125,7 @@ def presentation(ui):
     assert not ui.script("return !!document.querySelector('.presentation.focused')")
     ui.press_key('\ue00c')
     wait_for(lambda: ui.script("return __miniTest.fullscreen === false"), 'fullscreen restored on exit')
+    presentation_fullscreen(ui)
     assert not ui.script("return !!document.querySelector('.presentation,.find-bar,.tab-dirty,.topic-inspector')")
     assert ui.script(editor) == before
     assert ui.script("return document.querySelector('[aria-label=Undo]').disabled && document.querySelectorAll('.tab').length===1")
@@ -143,6 +144,31 @@ def presentation(ui):
     wait_for(lambda: ui.script("return document.querySelector('[role=alert]')?.textContent.includes('paste the outline again')"), 'presentation cancels a late paste')
     ui.press_key('\ue00c')
     assert ui.script(editor) == before
+
+
+def presentation_fullscreen(ui):
+    ui.script("""const api=window.__TAURI__.window;
+        __miniTest.originalWindow=api.getCurrentWindow;
+        api.getCurrentWindow=()=>({...__miniTest.originalWindow(), setFullscreen:async value=>{
+            if (value) await new Promise(resolve=>__miniTest.finishFullscreen=resolve);
+            __miniTest.fullscreen=value;
+            if (!value) __miniTest.restored=true;
+        }})""")
+    ui.click('.present-trigger')
+    ui.press_key('f')
+    wait_for(lambda: ui.script("return !!__miniTest.finishFullscreen"), 'pending fullscreen request')
+    ui.press_key('\ue00c')
+    ui.script("__miniTest.finishFullscreen()")
+    wait_for(lambda: ui.script("return __miniTest.restored && !__miniTest.fullscreen"), 'restore after late fullscreen request', 2)
+
+    ui.script("""window.__TAURI__.window.getCurrentWindow=()=>({
+        ...__miniTest.originalWindow(),isFullscreen:undefined,setFullscreen:undefined})""")
+    ui.click('.present-trigger')
+    ui.press_key('f')
+    wait_for(lambda: ui.script("return document.fullscreenElement===document.documentElement"), 'browser fullscreen')
+    ui.press_key('\ue00c')
+    wait_for(lambda: ui.script("return !document.fullscreenElement && !document.querySelector('.presentation')"), 'exit browser fullscreen')
+    ui.script("window.__TAURI__.window.getCurrentWindow=__miniTest.originalWindow")
 
 
 def editing(ui):
