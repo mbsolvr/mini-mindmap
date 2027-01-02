@@ -51,7 +51,9 @@ def run(scenario):
         processes = []
         session = None
         try:
-            processes.append(subprocess.Popen([node, str(vite), "--host", "127.0.0.1", "--port", str(app_port), "--strictPort"], cwd=ROOT, stdout=log, stderr=log))
+            server = [node, str(vite), "--config", "tests/vite.ui.config.mjs",
+                      "--host", "127.0.0.1", "--port", str(app_port), "--strictPort"]
+            processes.append(subprocess.Popen(server, cwd=ROOT, stdout=log, stderr=log))
             processes.append(subprocess.Popen([driver, f"--port={driver_port}", "--allowed-ips=127.0.0.1"], stdout=log, stderr=log))
             base = f"http://127.0.0.1:{driver_port}"
             wait_for(lambda: request(base + "/status"), "ChromeDriver")

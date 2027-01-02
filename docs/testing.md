@@ -31,7 +31,9 @@ The version bump tests use temporary copies and a local Git repository as origin
 Run `python tests/ui_smoke.py` for all browser scenarios. For a focused check
 use `python tests/ui_smoke.py --scenario clipboard`. Other choices are
 `metadata`, `launch`, `zoom` and `workspace`. Each choice starts with a fresh
-profile. Startup reads the v4 reference file before timing interactions, so the
+profile. The test server disables Vite file watching to avoid scanning build
+outputs or reloading a scenario mid-run. Start a new run after changing source.
+Startup reads the v4 reference file before timing interactions, so the
 first download of the ZIP module has its own check. The workspace scenario
 keeps its canvas, file and tab steps together
 because later steps use the maps created earlier. Browser helpers and the
