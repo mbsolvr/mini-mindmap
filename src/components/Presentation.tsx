@@ -636,6 +636,7 @@ export default function Presentation({
       { cx, cy },
       { x: anchor.x - rect.left, y: anchor.y - rect.top },
       factor,
+      autoCameraRef.current.scale,
     );
     cameraRef.current = next;
     applyCameraTransform(view, next, false);

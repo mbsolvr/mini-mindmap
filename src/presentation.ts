@@ -402,8 +402,9 @@ export function filterPresentationItems(
   );
 }
 
-export function clampPresentationZoom(scale: number): number {
-  return Math.max(MIN_PRESENTATION_ZOOM, Math.min(MAX_PRESENTATION_ZOOM, scale));
+export function clampPresentationZoom(scale: number, fitScale = 1): number {
+  const minimum = MIN_PRESENTATION_ZOOM * Math.min(1, fitScale);
+  return Math.max(minimum, Math.min(MAX_PRESENTATION_ZOOM, scale));
 }
 
 export function zoomCameraAt(
@@ -411,8 +412,9 @@ export function zoomCameraAt(
   viewport: { cx: number; cy: number },
   pointer: { x: number; y: number },
   factor: number,
+  fitScale = camera.scale,
 ): PresentationCamera {
-  const nextScale = clampPresentationZoom(camera.scale * factor);
+  const nextScale = clampPresentationZoom(camera.scale * factor, fitScale);
   if (nextScale === camera.scale) return camera;
   // Preserve the map coordinate currently beneath `pointer`.
   const mapX = camera.x + (pointer.x - viewport.cx) / camera.scale;

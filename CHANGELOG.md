@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Make the central topic’s notes and links available from the overview.
-- Keep keyboard navigation available after clicking Reset view.
+- Let large maps zoom out from the fitted view and keep keyboard navigation available after clicking Reset view.
 - Keep laser clicks from changing topics, displaying notes or activating links and images.
 - Restore the original fullscreen state even when exiting during a fullscreen transition.
 - Present summaries of independent topics once and omit them when all members are hidden or collapsed.
